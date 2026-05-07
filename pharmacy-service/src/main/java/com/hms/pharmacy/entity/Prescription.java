@@ -15,23 +15,37 @@ public class Prescription {
     private Long id;
 
     @NotNull
+    @Column(name = "patient_id")
     private Long patientId;
 
     @NotNull
+    @Column(name = "doctor_id")
     private Long doctorId;
 
     @NotBlank
+    @Column(name = "medication_name")
     private String medicationName;
 
+    @Column(name = "dose")
     private String dose;
+
+    @Column(name = "frequency")
     private String frequency;
+
+    @Column(name = "duration")
     private String duration;
+
+    @Column(name = "route")
     private String route;
+
+    @Column(name = "instructions")
     private String instructions;
 
     @NotNull
+    @Column(name = "issued_date")
     private LocalDate issuedDate;
 
+    @Column(name = "status")
     private String status;
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)

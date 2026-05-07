@@ -15,19 +15,25 @@ public class ProblemRecord {
     private Long id;
 
     @NotNull
+    @Column(name = "patient_id")
     private Long patientId;
 
     @NotBlank
+    @Column(name = "diagnosis_code")
     private String diagnosisCode;
 
     @NotBlank
+    @Column(name = "title")
     private String title;
 
+    @Column(name = "clinical_status")
     private String clinicalStatus;
 
     @NotNull
+    @Column(name = "onset_date")
     private LocalDate onsetDate;
 
+    @Column(name = "resolved_date")
     private LocalDate resolvedDate;
 
     public Long getId() { return id; }

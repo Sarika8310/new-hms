@@ -9,14 +9,22 @@ public class LabTest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     
+    @Column(name = "test_name")
     private String testName;
+
+    @Column(name = "description")
     private String description;
     
-    @Column(unique = true)
+    @Column(name = "loinc_code", unique = true)
     private String loincCode;
     
+    @Column(name = "reference_range")
     private String referenceRange;
+
+    @Column(name = "unit")
     private String unit;
+
+    @Column(name = "price")
     private Double price;
 
     public LabTest() {}

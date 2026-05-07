@@ -9,11 +9,23 @@ public class LabOrder {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "patient_id")
     private Long patientId;
+
+    @Column(name = "doctor_id")
     private Long doctorId;
+
+    @Column(name = "test_id")
     private Long testId;
+
+    @Column(name = "test_name")
     private String testName;
+
+    @Column(name = "order_date")
     private LocalDate orderDate;
+
+    @Column(name = "status")
     private String status; // PENDING / COMPLETED
 
     public Long getId() { return id; }

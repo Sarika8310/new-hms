@@ -9,7 +9,7 @@ import java.time.LocalTime;
 @Table(
     name = "appointments",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uk_appointment_doctor_date_time", columnNames = {"doctorId", "appointmentDate", "appointmentTime"})
+        @UniqueConstraint(name = "uk_appointment_doctor_date_time", columnNames = {"doctor_id", "appointment_date", "appointment_time"})
     }
 )
 public class Appointment {
@@ -19,25 +19,41 @@ public class Appointment {
     private Long id;
 
     @NotNull(message = "Patient ID is required")
+    @Column(name = "patient_id")
     private Long patientId;
 
     @NotNull(message = "Doctor ID is required")
+    @Column(name = "doctor_id")
     private Long doctorId;
 
     @NotNull(message = "Appointment date is required")
+    @Column(name = "appointment_date")
     private LocalDate appointmentDate;
 
     @NotNull(message = "Appointment time is required")
+    @Column(name = "appointment_time")
     private LocalTime appointmentTime;
 
+    @Column(name = "status")
     private String status; // BOOKED, CANCELLED, COMPLETED, NO_SHOW, CHECKED_IN
+    
+    @Column(name = "type")
     private String type;   // OPD, FOLLOW_UP, EMERGENCY, TELEMEDICINE
+    
+    @Column(name = "chief_complaint")
     private String chiefComplaint;
 
     // Payment Integration
+    @Column(name = "payment_status")
     private String paymentStatus; // PENDING, PAID, FAILED
+    
+    @Column(name = "razorpay_order_id")
     private String razorpayOrderId;
+    
+    @Column(name = "razorpay_payment_id")
     private String razorpayPaymentId;
+    
+    @Column(name = "fee_amount")
     private Double feeAmount;
 
     public Appointment() {}

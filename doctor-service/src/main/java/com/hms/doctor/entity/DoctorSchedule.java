@@ -14,15 +14,19 @@ public class DoctorSchedule {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "doctor_id")
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("schedules")
     private Doctor doctor;
 
     @NotNull
+    @Column(name = "day_of_week")
     private String dayOfWeek; // MONDAY, TUESDAY, etc.
 
     @NotNull
+    @Column(name = "start_time")
     private LocalTime startTime;
 
     @NotNull
+    @Column(name = "end_time")
     private LocalTime endTime;
 
     public DoctorSchedule() {}

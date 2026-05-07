@@ -17,40 +17,53 @@ public class Patient {
     private Long id;
 
     @NotBlank(message = "First name is required")
+    @Column(name = "first_name")
     private String firstName;
 
     @NotBlank(message = "Last name is required")
+    @Column(name = "last_name")
     private String lastName;
 
     @NotNull(message = "Date of birth is required")
     @PastOrPresent(message = "Date of birth cannot be in the future")
+    @Column(name = "dob")
     private LocalDate dob;
 
     @NotBlank(message = "Gender is required")
+    @Column(name = "gender")
     private String gender;
 
     @NotBlank(message = "Phone is required")
+    @Column(name = "phone")
     private String phone;
 
     @Email(message = "Email must be valid")
+    @Column(name = "email")
     private String email;
 
     @NotBlank(message = "Blood group is required")
+    @Column(name = "blood_group")
     private String bloodGroup;
 
+    @Column(name = "address")
     private String address;
 
+    @Column(name = "emergency_contact")
     private String emergencyContact;
 
+    @Column(name = "insurance_provider")
     private String insuranceProvider;
 
+    @Column(name = "insurance_policy_number")
     private String insurancePolicyNumber;
     
-    @Column(unique = true)
+    @Column(name = "mrn", unique = true)
     private String mrn;
 
+    @Column(name = "user_id")
     private Long userId; // Link to auth-service user ID
 
+    @Column(name = "merged_id")
     private Long mergedId; // ID of the patient record this one was merged into
 
     public Patient() {}

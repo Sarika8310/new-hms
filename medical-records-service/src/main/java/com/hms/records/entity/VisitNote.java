@@ -13,31 +13,39 @@ public class VisitNote {
     private Long id;
 
     @NotNull
+    @Column(name = "patient_id")
     private Long patientId;
 
     @NotNull
+    @Column(name = "doctor_id")
     private Long doctorId;
 
     @NotNull
+    @Column(name = "visit_date")
     private LocalDate visitDate;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "notes", columnDefinition = "TEXT")
     private String notes; // Legacy field retained for transition
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "subjective", columnDefinition = "TEXT")
     private String subjective; // Patients description of symptoms
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "objective", columnDefinition = "TEXT")
     private String objective; // Clinicians observations and vitals
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "assessment", columnDefinition = "TEXT")
     private String assessment; // Diagnosis and clinical impression
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "plan", columnDefinition = "TEXT")
     private String plan; // Treatment plan and next steps
 
+    @Column(name = "diagnosis_code")
     private String diagnosisCode;
+
+    @Column(name = "chief_complaint")
     private String chiefComplaint;
+
+    @Column(name = "diagnosis_description")
     private String diagnosisDescription;
 
     public Long getId() { return id; }

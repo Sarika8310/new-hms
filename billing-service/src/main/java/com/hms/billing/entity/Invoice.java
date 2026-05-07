@@ -15,29 +15,64 @@ public class Invoice {
     private Long id;
 
     @NotNull
+    @Column(name = "patient_id")
     private Long patientId;
 
+    @Column(name = "invoice_number")
     private String invoiceNumber;
+    
+    @Column(name = "invoice_date")
     private LocalDate invoiceDate;
     
+    @Column(name = "base_amount")
     private Double baseAmount;
+    
+    @Column(name = "tax_amount")
     private Double taxAmount;
+    
+    @Column(name = "tax_rate")
     private Double taxRate = 5.0; // 5% GST for health services
+    
+    @Column(name = "total_amount")
     private Double totalAmount;
+    
+    @Column(name = "hospital_gstin")
     private String hospitalGstin = "29AAAAA0000A1Z5"; // Mock Hospital GSTIN
     
+    @Column(name = "status")
     private String status;
+    
+    @Column(name = "claim_status")
     private String claimStatus;
+    
+    @Column(name = "source_summary")
     private String sourceSummary;
+    
+    @Column(name = "payment_method")
     private String paymentMethod;
+    
+    @Column(name = "payment_reference")
     private String paymentReference;
+    
+    @Column(name = "paid_at")
     private LocalDate paidAt;
     
+    @Column(name = "claim_decision_reason")
     private String claimDecisionReason;
+    
+    @Column(name = "claim_decided_by")
     private String claimDecidedBy;
+    
+    @Column(name = "claim_decided_at")
     private LocalDateTime claimDecidedAt;
+    
+    @Column(name = "claim_rejection_code")
     private String claimRejectionCode;
+    
+    @Column(name = "claim_rejection_category")
     private String claimRejectionCategory;
+    
+    @Column(name = "claim_resubmission_count")
     private Integer claimResubmissionCount;
 
     public Long getId() { return id; }

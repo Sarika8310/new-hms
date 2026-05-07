@@ -241,6 +241,9 @@ class LabServiceTest {
         // The generateReport method doesn't update order status
         // Removing this test as it doesn't match the service behavior
         when(labReportRepository.save(any(LabReport.class))).thenReturn(labReport);
+    }
+
+    @Test
     @DisplayName("Should enter results and update order status")
     void testEnterResults() {
         when(labOrderRepository.findById(1L)).thenReturn(Optional.of(labOrder));
@@ -251,9 +254,9 @@ class LabServiceTest {
         com.hms.lab.dto.LabResultEntryRequest req = new com.hms.lab.dto.LabResultEntryRequest();
         req.setResult("Normal Result");
 
-        verify(labReportRepository).save(any(LabReport.class));
         LabReport result = labService.enterResults(1L, req);
 
+        verify(labReportRepository).save(any(LabReport.class));
         assertNotNull(result);
         assertEquals("Normal Result", result.getResult());
         assertEquals("READY", result.getStatus());

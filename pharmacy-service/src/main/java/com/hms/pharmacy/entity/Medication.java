@@ -12,10 +12,16 @@ public class Medication {
     private Long id;
 
     @NotBlank
+    @Column(name = "medication_name")
     private String medicationName;
 
+    @Column(name = "generic_name")
     private String genericName;
+
+    @Column(name = "strength")
     private String strength;
+
+    @Column(name = "stock_quantity")
     private Integer stockQuantity;
 
     public Long getId() { return id; }

@@ -8,24 +8,24 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/patient_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: patient_user
-    password: patient_pass
+    username: root
+    password: root
   h2:
     console:
       enabled: false
   jpa:
     hibernate:
-      ddl-auto: update 
-    show-sql: true
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-
+      ddl-auto: update
   flyway:
     enabled: false
+    show-sql: true
+    properties:
+        dialect: org.hibernate.dialect.MySQLDialect
 
 eureka:
   instance:
+    hostname: localhost
+    instance-id: ${spring.application.name}:localhost:${server.port}
     prefer-ip-address: true
     ip-address: 127.0.0.1
   client:

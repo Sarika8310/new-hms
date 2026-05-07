@@ -10,8 +10,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Lab Entity Tests")
 class LabEntityTest {
 
-    // ==================== LabTest Entity Tests ====================
-
     @Test
     @DisplayName("Should create LabTest with all fields")
     void testCreateLabTest() {

@@ -14,14 +14,23 @@ public class VitalRecord {
     private Long id;
 
     @NotNull
+    @Column(name = "patient_id")
     private Long patientId;
 
     @NotNull
+    @Column(name = "reading_date")
     private LocalDate readingDate;
 
+    @Column(name = "blood_pressure")
     private String bloodPressure;
+
+    @Column(name = "heart_rate")
     private Integer heartRate;
+
+    @Column(name = "spo2")
     private Integer spo2;
+
+    @Column(name = "weight")
     private Double weight;
 
     public Long getId() { return id; }

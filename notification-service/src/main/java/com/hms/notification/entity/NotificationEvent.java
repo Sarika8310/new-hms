@@ -12,15 +12,19 @@ public class NotificationEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "notification_id")
     private Long notificationId;
+
+    @Column(name = "event_type")
     private String eventType;
 
-    @Column(length = 128)
+    @Column(name = "idempotency_key", length = 128)
     private String idempotencyKey;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "details", columnDefinition = "TEXT")
     private String details;
 
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
 
     public Long getId() { return id; }

@@ -7,5 +7,7 @@ spring:
 
 eureka:
   client:
-    register-with-eureka: false   # Don't register itself as a client
-    fetch-registry: false         # Don't fetch registry from anywhere
+    register-with-eureka: false
+    fetch-registry: false
+  instance:
+    hostname: localhost

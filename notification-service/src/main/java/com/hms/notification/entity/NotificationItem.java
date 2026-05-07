@@ -12,20 +12,46 @@ public class NotificationItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
     private Long userId;
+
+    @Column(name = "title")
     private String title;
+
+    @Column(name = "message")
     private String message;
+
+    @Column(name = "type")
     private String type;
+
     @Column(name = "`read`")
     private boolean read;
+
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @Column(name = "escalated")
     private boolean escalated;
+
+    @Column(name = "escalation_target")
     private String escalationTarget;
+
+    @Column(name = "escalation_owner")
     private String escalationOwner;
+
+    @Column(name = "escalation_status")
     private String escalationStatus;
+
+    @Column(name = "escalated_at")
     private LocalDateTime escalatedAt;
+
+    @Column(name = "resolved_by")
     private String resolvedBy;
+
+    @Column(name = "resolved_note")
     private String resolvedNote;
+
+    @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
 
     public Long getId() { return id; }

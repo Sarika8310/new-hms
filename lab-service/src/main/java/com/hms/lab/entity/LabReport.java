@@ -10,25 +10,56 @@ public class LabReport {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "lab_order_id")
     private Long labOrderId;
+
+    @Column(name = "test_id")
     private Long testId;
+
+    @Column(name = "doctor_id")
     private Long doctorId;
+
+    @Column(name = "patient_id")
     private Long patientId;
     
+    @Column(name = "result")
     private String result; // Qualitative result
+
+    @Column(name = "numeric_result")
     private Double numericResult; // Quantitative result for trending
+
+    @Column(name = "unit")
     private String unit;
+
+    @Column(name = "reference_range")
     private String referenceRange;
+
+    @Column(name = "is_critical")
     private Boolean isCritical;
     
+    @Column(name = "status")
     private String status;
+
+    @Column(name = "report_date")
     private LocalDate reportDate;
+
+    @Column(name = "verification_status")
     private String verificationStatus;
+
+    @Column(name = "verified_by")
     private String verifiedBy;
+
+    @Column(name = "verified_at")
     private LocalDateTime verifiedAt;
     
+    @Column(name = "artifact_url")
     private String artifactUrl;
+
+    @Column(name = "artifact_checksum")
     private String artifactChecksum;
+
+    @Column(name = "artifact_generated_at")
     private LocalDateTime artifactGeneratedAt;
 
     // Getters and Setters

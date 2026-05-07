@@ -10,13 +10,19 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false)
+    @Column(name = "username", unique = true, nullable = false)
     private String username;
 
+    @Column(name = "password")
     private String password;
+    
+    @Column(name = "role")
     private String role;
     
+    @Column(name = "is_verified")
     private Boolean isVerified = false;
+    
+    @Column(name = "verification_code")
     private String verificationCode;
 
     public Long getId() { return id; }

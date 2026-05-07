@@ -63,15 +63,15 @@ public class AuthService {
         user.setUsername(normalizedUsername);
         user.setPassword(encoder.encode(request.getPassword()));
         user.setRole(normalizedRole);
-        
+
         // For development convenience, users are verified automatically
         user.setVerificationCode(null);
         user.setIsVerified(true);
 
         User saved = userRepository.save(user);
-        
+
         System.out.println(">>> AUTO-VERIFIED: User " + saved.getUsername() + " is ready to login.");
-        
+
         return new UserResponse(saved.getId(), saved.getUsername(), saved.getRole());
     }
 
@@ -83,14 +83,15 @@ public class AuthService {
             User user = userOpt.get();
             boolean matches = encoder.matches(password, user.getPassword());
             System.out.println(">>> LOGIN ATTEMPT: user found=" + user.getUsername() + ", password match=" + matches);
-            
+
             if (matches) {
                 String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), user.getId());
                 String refreshToken = UUID.randomUUID().toString();
                 RefreshSession session = new RefreshSession(user.getId(), user.getUsername(), user.getRole());
                 persistRefreshToken(refreshToken, session);
 
-                return new AuthResponse(token, refreshToken, user.getRole(), ACCESS_TOKEN_EXPIRY_SECONDS, !user.getIsVerified());
+                return new AuthResponse(token, refreshToken, user.getRole(), ACCESS_TOKEN_EXPIRY_SECONDS,
+                        !user.getIsVerified());
             }
         } else {
             System.out.println(">>> LOGIN ATTEMPT FAILED: User not found: [" + trimmedUsername + "]");
@@ -123,7 +124,8 @@ public class AuthService {
 
     public AuthResponse refresh(String refreshToken) {
         RefreshSession session = getActiveRefreshSession(refreshToken);
-        if (session == null) throw new InvalidRefreshTokenException();
+        if (session == null)
+            throw new InvalidRefreshTokenException();
 
         revokeRefreshToken(refreshToken);
         String newRefreshToken = UUID.randomUUID().toString();
@@ -134,13 +136,15 @@ public class AuthService {
     }
 
     public void logout(String refreshToken) {
-        if (refreshToken == null || refreshToken.isBlank()) return;
+        if (refreshToken == null || refreshToken.isBlank())
+            return;
         revokeRefreshToken(refreshToken);
     }
 
     private void persistRefreshToken(String refreshToken, RefreshSession session) {
         refreshTokens.put(refreshToken, session);
-        if (refreshTokenSessionRepository == null) return;
+        if (refreshTokenSessionRepository == null)
+            return;
 
         RefreshTokenSession entity = new RefreshTokenSession();
         entity.setRefreshToken(refreshToken);
@@ -155,8 +159,9 @@ public class AuthService {
 
     private RefreshSession getActiveRefreshSession(String refreshToken) {
         if (refreshTokenSessionRepository != null) {
-            Optional<RefreshTokenSession> record = refreshTokenSessionRepository.findByRefreshTokenAndRevokedFalse(refreshToken)
-                .filter(t -> t.getExpiresAt() != null && t.getExpiresAt().isAfter(LocalDateTime.now()));
+            Optional<RefreshTokenSession> record = refreshTokenSessionRepository
+                    .findByRefreshTokenAndRevokedFalse(refreshToken)
+                    .filter(t -> t.getExpiresAt() != null && t.getExpiresAt().isAfter(LocalDateTime.now()));
 
             if (record.isPresent()) {
                 RefreshTokenSession value = record.get();
@@ -168,7 +173,8 @@ public class AuthService {
 
     private void revokeRefreshToken(String refreshToken) {
         refreshTokens.remove(refreshToken);
-        if (refreshTokenSessionRepository == null) return;
+        if (refreshTokenSessionRepository == null)
+            return;
         refreshTokenSessionRepository.findByRefreshTokenAndRevokedFalse(refreshToken).ifPresent(token -> {
             token.setRevoked(true);
             token.setRevokedAt(LocalDateTime.now());
@@ -178,8 +184,13 @@ public class AuthService {
 
     public Object debugListUsers() {
         return userRepository.findAll().stream()
-            .map(u -> Map.of("username", u.getUsername(), "role", u.getRole(), "isVerified", u.getIsVerified(), "password", u.getPassword()))
-            .toList();
+                .map(u -> Map.of(
+                        "id", u.getId(),
+                        "username", u.getUsername(),
+                        "role", u.getRole(),
+                        "isVerified", u.getIsVerified(),
+                        "password", u.getPassword()))
+                .toList();
     }
 
     public void deleteUserByUsername(String username) {
@@ -195,5 +206,6 @@ public class AuthService {
         System.out.println(">>> RESET ALL PASSWORDS TO: " + newPassword + " (Hash: " + hashed + ")");
     }
 
-    private record RefreshSession(Long userId, String username, String role) {}
+    private record RefreshSession(Long userId, String username, String role) {
+    }
 }

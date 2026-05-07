@@ -11,10 +11,19 @@ public class PrescriptionItem {
     private Long id;
 
     @NotBlank
+    @Column(name = "medication_name")
     private String medicationName;
+
+    @Column(name = "dose")
     private String dose;
+
+    @Column(name = "frequency")
     private String frequency;
+
+    @Column(name = "duration")
     private String duration;
+
+    @Column(name = "instructions")
     private String instructions;
 
     public Long getId() { return id; }

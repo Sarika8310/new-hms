@@ -15,18 +15,24 @@ public class AllergyRecord {
     private Long id;
 
     @NotNull
+    @Column(name = "patient_id")
     private Long patientId;
 
     @NotBlank
+    @Column(name = "allergen")
     private String allergen;
 
+    @Column(name = "reaction")
     private String reaction;
 
+    @Column(name = "severity")
     private String severity;
 
+    @Column(name = "status")
     private String status;
 
     @NotNull
+    @Column(name = "noted_date")
     private LocalDate notedDate;
 
     public Long getId() { return id; }

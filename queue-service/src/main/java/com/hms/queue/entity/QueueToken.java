@@ -11,17 +11,31 @@ public class QueueToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "appointment_id")
     private Long appointmentId;
+
+    @Column(name = "patient_id")
     private Long patientId;
+
+    @Column(name = "doctor_id")
     private Long doctorId;
     
+    @Column(name = "token_number")
     private Integer tokenNumber;
+
+    @Column(name = "status")
     private String status; // WAITING, IN_CONSULTATION, COMPLETED, SKIPPED
     
+    @Column(name = "check_in_time")
     private LocalDateTime checkInTime;
+
+    @Column(name = "consultation_start_time")
     private LocalDateTime consultationStartTime;
+
+    @Column(name = "completion_time")
     private LocalDateTime completionTime;
     
+    @Column(name = "estimated_wait_minutes")
     private Integer estimatedWaitMinutes;
 
     // Getters and Setters

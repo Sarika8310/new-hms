@@ -14,28 +14,50 @@ public class Doctor {
     private Long id;
 
     @NotBlank(message = "Full name is required")
+    @Column(name = "full_name")
     private String fullName;
 
     @NotBlank(message = "Specialization is required")
+    @Column(name = "specialization")
     private String specialization;
 
     @NotBlank(message = "Phone is required")
+    @Column(name = "phone")
     private String phone;
 
+    @Column(name = "email")
     private String email;
 
     // Rich Profile Fields
+    @Column(name = "qualifications")
     private String qualifications;
+    
+    @Column(name = "years_of_experience")
     private Integer yearsOfExperience;
+    
+    @Column(name = "sub_specialties")
     private String subSpecialties;
+    
+    @Column(name = "consultation_fee")
     private Double consultationFee;
+    
+    @Column(name = "languages_spoken")
     private String languagesSpoken;
+    
+    @Column(name = "profile_photo_url")
     private String profilePhotoUrl;
+    
+    @Column(name = "about")
     private String about;
+    
+    @Column(name = "rating")
     private Double rating;
+    
+    @Column(name = "user_id")
     private Long userId;
 
     @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true)
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("doctor")
     private List<DoctorSchedule> schedules = new ArrayList<>();
 
     public Doctor() {}
