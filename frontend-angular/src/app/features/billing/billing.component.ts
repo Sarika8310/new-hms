@@ -6,6 +6,7 @@ import { BillingApiService, Invoice, RazorpayOrder } from './billing-api.service
 import { AuthService } from '../../core/auth.service';
 import { ToastService } from '../../core/toast.service';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { NotificationsApiService } from '../notifications/notifications-api.service';
 
 declare var Razorpay: any;
 
@@ -87,9 +88,16 @@ declare var Razorpay: any;
 
                   <div class="inv-footer">
                      <div class="actions-row">
-                        <button class="ph-btn sm" *ngIf="inv.status !== 'PAID'" (click)="payWithRazorpay(inv)" [disabled]="payingInvoiceId === inv.id">
+                        <!-- Only Patients can pay their own bills -->
+                        <button class="ph-btn sm" *ngIf="inv.status !== 'PAID' && isPatientRole" (click)="payWithRazorpay(inv)" [disabled]="payingInvoiceId === inv.id">
                            <i class="ph ph-credit-card"></i> Pay Securely
                         </button>
+                        
+                        <!-- Admins can notify patients to settle the bill -->
+                        <button class="ph-btn sm secondary" *ngIf="inv.status !== 'PAID' && !isPatientRole" (click)="notifyPatient(inv)">
+                           <i class="ph ph-bell"></i> Notify Patient
+                        </button>
+
                         <button class="ph-btn sm secondary" *ngIf="inv.status === 'PAID'">
                            <i class="ph ph-receipt"></i> Get Receipt
                         </button>
@@ -244,7 +252,8 @@ export class BillingComponent implements OnInit, OnDestroy {
     private fb: FormBuilder,
     private billingApi: BillingApiService,
     public authService: AuthService,
-    private toast: ToastService
+    private toast: ToastService,
+    private notificationsApi: NotificationsApiService
   ) { }
 
   ngOnInit(): void {
@@ -333,6 +342,20 @@ export class BillingComponent implements OnInit, OnDestroy {
           }
         });
       }
+    });
+  }
+
+  notifyPatient(inv: any): void {
+    const userId = Number(inv.patientId);
+    if (!userId) return;
+    this.notificationsApi.publish({
+      userId: userId,
+      title: 'Pending Invoice Settlement',
+      message: `Dear Patient, you have an outstanding bill of ₹${inv.totalAmount} for your recent visit. Please settle via the Patient Portal.`,
+      type: 'BILLING'
+    }).subscribe({
+      next: () => this.toast.success('Notification Sent', 'Patient has been alerted.'),
+      error: () => this.toast.error('Sync Error', 'Failed to route notification.')
     });
   }
 

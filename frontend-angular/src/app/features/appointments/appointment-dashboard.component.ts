@@ -8,7 +8,7 @@ import { AuthService } from '../../core/auth.service';
 import { PatientContextService } from '../../core/patient-context.service';
 import { BillingApiService, RazorpayOrder } from '../billing/billing-api.service';
 import { ToastService } from '../../core/toast.service';
-import { ReportingApiService } from '../analytics/reporting-api.service';
+import { ReportingApiService } from '../../core/reporting-api.service';
 import { PatientProfileService } from '../patient/patient-profile.service';
 import { DoctorProfileService } from '../doctor/doctor-profile.service';
 
@@ -654,7 +654,7 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
 
   downloadSummary(id: number): void {
     this.reportingApi.downloadDischargeSummaryPdf(id).subscribe({
-      next: (b) => {
+      next: (b: Blob) => {
         const u = window.URL.createObjectURL(b);
         const a = document.createElement('a');
         a.href = u;

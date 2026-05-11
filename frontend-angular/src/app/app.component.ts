@@ -366,8 +366,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.navGroups = [
         {
           title: 'Command Center', items: [
-            { label: 'Dashboard', path: '/admin/dashboard', icon: 'chart-bar' },
-            { label: 'Analytics', path: '/admin/analytics', icon: 'presentation-chart' }
+            { label: 'Dashboard', path: '/admin/dashboard', icon: 'chart-bar' }
           ]
         },
         {
@@ -381,7 +380,7 @@ export class AppComponent implements OnInit, OnDestroy {
           ]
         }
       ];
-      this.quickActions = [{ label: 'Analytics', path: '/admin/analytics', icon: 'presentation-chart' }];
+      this.quickActions = [];
     } else if (role === 'DOCTOR') {
       this.profileRoute = '/doctor/dashboard';
       this.navGroups = [

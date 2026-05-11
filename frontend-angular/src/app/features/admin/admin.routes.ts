@@ -14,10 +14,6 @@ export default [
     loadComponent: () => import('../notifications/notifications.component').then(m => m.NotificationsComponent)
   },
   {
-    path: 'analytics',
-    loadComponent: () => import('../analytics/analytics.component').then(m => m.AnalyticsComponent)
-  },
-  {
     path: '',
     pathMatch: 'full',
     redirectTo: 'dashboard'

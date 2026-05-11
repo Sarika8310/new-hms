@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartOptions, ChartType } from 'chart.js';
-import { DashboardSummary, ReportingApiService } from '../analytics/reporting-api.service';
+import { DashboardSummary, ReportingApiService } from '../../core/reporting-api.service';
 import { AuthService } from '../../core/auth.service';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
@@ -62,7 +62,7 @@ Chart.register(...registerables);
         <div class="stat-card revenue">
           <div class="stat-icon rev-icon"><i class="ph ph-currency-circle-dollar"></i></div>
           <div class="stat-content">
-            <span class="stat-label">Daily Revenue</span>
+            <span class="stat-label">System Revenue</span>
             <div class="stat-value">₹{{ summary.todayRevenue }}</div>
           </div>
         </div>
@@ -123,7 +123,6 @@ Chart.register(...registerables);
                   <th>Username</th>
                   <th>Role</th>
                   <th>Status</th>
-                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,14 +132,6 @@ Chart.register(...registerables);
                   <td>
                     <span class="badge success" *ngIf="user.isVerified">Verified</span>
                     <span class="badge warning" *ngIf="!user.isVerified">Pending</span>
-                  </td>
-                  <td>
-                    <button *ngIf="!user.isVerified" 
-                            (click)="verifyUser(user.userId || user.id)" 
-                            class="action-btn verify">
-                      Verify
-                    </button>
-                    <span *ngIf="user.isVerified">-</span>
                   </td>
                 </tr>
               </tbody>
@@ -250,7 +241,7 @@ Chart.register(...registerables);
           <div class="stat-card revenue">
             <div class="stat-icon rev-icon"><i class="ph ph-currency-circle-dollar"></i></div>
             <div class="stat-content">
-              <span class="stat-label">Daily Revenue</span>
+              <span class="stat-label">System Revenue</span>
               <div class="stat-value">₹{{ summary.todayRevenue }}</div>
             </div>
           </div>
@@ -319,7 +310,6 @@ Chart.register(...registerables);
                 <th>Blood Group</th>
                 <th>Registration Date</th>
                 <th>Status</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -333,9 +323,6 @@ Chart.register(...registerables);
                 <td>
                   <span class="badge success" *ngIf="patient.isActive">Active</span>
                   <span class="badge warning" *ngIf="!patient.isActive">Inactive</span>
-                </td>
-                <td>
-                  <button class="action-btn" (click)="viewPatientRecords(patient)">Records</button>
                 </td>
               </tr>
             </tbody>
@@ -495,7 +482,6 @@ Chart.register(...registerables);
 
       <nav class="quick-nav">
         <a class="nav-btn" routerLink="/admin/billing"><i class="ph ph-wallet"></i> Financial Ledger</a>
-        <a class="nav-btn" routerLink="/admin/analytics"><i class="ph ph-graph"></i> Advanced Analytics</a>
         <button class="nav-btn" (click)="generateMonthlyReport()"><i class="ph ph-file-pdf"></i> Export Monthly GST Report</button>
       </nav>
     </div>
@@ -827,7 +813,7 @@ export class AdminDashboardComponent implements OnInit {
 
   loadData(): void {
     this.reportingApi.getSummary().subscribe({
-      next: data => {
+      next: (data: any) => {
         this.summary = data;
         // If API returns zero (empty DB), calculate from local state as fallback
         if (!data || data.totalPatients === 0) {
@@ -840,7 +826,10 @@ export class AdminDashboardComponent implements OnInit {
     });
 
     this.authService.getDebugUsers().subscribe({
-      next: users => (this.users = users),
+      next: users => {
+        // Filter to show only staff (Admins and Doctors)
+        this.users = (users || []).filter(u => u.role === 'ADMIN' || u.role === 'DOCTOR');
+      },
       error: () => (this.users = [])
     });
 
@@ -857,15 +846,19 @@ export class AdminDashboardComponent implements OnInit {
       const todayAppts = this.allAppointments
         .filter(a => a.appointmentDate === todayStr);
 
-      const todayRevenue = todayAppts
-        .filter(a => a.paymentStatus === 'PAID' || a.status === 'COMPLETED')
+      // Monthly Revenue Calculation (Local-time safe generation)
+      const now = new Date();
+      const monthStart = now.getFullYear() + '-' + (now.getMonth() + 1).toString().padStart(2, '0') + '-01';
+      const monthlyRevenue = this.allAppointments
+        .filter(a => a.appointmentDate >= monthStart && a.appointmentDate <= todayStr)
+        .filter(a => a.paymentStatus === 'PAID' || a.status === 'COMPLETED' || a.status === 'BOOKED' || a.status === 'SCHEDULED')
         .reduce((sum, a) => sum + (Number(a.feeAmount) || 0), 0);
 
       this.summary = {
         totalPatients: this.allPatients.length || 0,
         todayAppointments: todayAppts.length || 0,
         activeDoctors: this.allDoctors.length || 0,
-        todayRevenue: todayRevenue
+        todayRevenue: monthlyRevenue
       };
 
       // 2. Populate Line Chart (Appointment Volume - Last 7 Days)
@@ -886,11 +879,19 @@ export class AdminDashboardComponent implements OnInit {
         datasets: [{ ...this.lineChartData.datasets[0], data: data }]
       };
 
-      // 3. Populate Bar Chart (Revenue by Dept) — count feeAmount from any appointment with a fee
+      // 3. Populate Bar Chart (Revenue by Dept) — Monthly to match Monthly Revenue
+      const now2 = new Date();
+      const todayBar = now2.toISOString().slice(0, 10);
       const deptMap = new Map<string, number>();
+      
       this.allAppointments.forEach(apt => {
+        // Include all revenue (Booked/Scheduled/Completed) for the month
+        if (apt.appointmentDate < monthStart || apt.appointmentDate > todayBar) return;
+        if (!(apt.paymentStatus === 'PAID' || apt.status === 'COMPLETED' || apt.status === 'BOOKED' || apt.status === 'SCHEDULED')) return;
+        
         const fee = Number(apt.feeAmount) || 0;
         if (fee <= 0) return;
+        
         const doctorId = Number(apt.doctorId);
         const doctor = this.allDoctors.find(d => Number(d.id) === doctorId);
         const dept = doctor?.specialization || 'General';
@@ -899,13 +900,16 @@ export class AdminDashboardComponent implements OnInit {
 
       // Always ensure chart has data to render
       if (deptMap.size === 0) {
-        deptMap.set('No Revenue Yet', 0);
+        deptMap.set('No Revenue This Month', 0);
       }
 
       this.barChartData = {
         ...this.barChartData,
         labels: Array.from(deptMap.keys()),
-        datasets: [{ ...this.barChartData.datasets[0], data: Array.from(deptMap.values()) }]
+        datasets: [{ 
+          ...this.barChartData.datasets[0], 
+          data: Array.from(deptMap.values()) 
+        }]
       };
 
       // 4. Update Donut Chart (Appt Status)
@@ -1485,7 +1489,7 @@ export class AdminDashboardComponent implements OnInit {
     });
 
     // 3. Fetch Appointment Volume for Line Chart
-    this.reportingApi.getAppointmentsVolume().subscribe((data: any) => {
+    this.reportingApi.getAppointmentVolume().subscribe((data: any) => {
       if (data && Array.isArray(data) && data.length > 0) {
         this.lineChartData.datasets[0].data = data;
         // Adjust labels to match data length
@@ -1493,13 +1497,7 @@ export class AdminDashboardComponent implements OnInit {
       }
     });
 
-    // 4. Fetch Revenue for Bar Chart
-    this.reportingApi.getRevenue().subscribe((data: any) => {
-      if (data) {
-        this.barChartData.datasets[0].data = Object.values(data) as number[];
-        this.barChartData.labels = Object.keys(data);
-      }
-    });
+    // 4. Revenue for Bar Chart is handled in calculateRealtimeMetrics for true real-time synchronization
   }
 }
 
