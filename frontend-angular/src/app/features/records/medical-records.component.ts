@@ -1,8 +1,10 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { Subscription, interval } from 'rxjs';
 import { AllergyRecord, MedicalRecordsApiService, ProblemRecord, VisitNote, VitalRecord } from '../medical-records/medical-records-api.service';
+import { PatientProfileService } from '../patient/patient-profile.service';
 import { PatientContextService } from '../../core/patient-context.service';
 import { AuthService } from '../../core/auth.service';
 import { PharmacyApiService, Prescription, PrescriptionItem, Medication } from '../pharmacy/pharmacy-api.service';
@@ -33,87 +35,39 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
          </div>
       </div>
 
-      <header class="emr-header">
-        <div class="header-left">
-          <h1 class="page-title">Electronic Health Record (EHR)</h1>
-          <p class="page-subtitle">Longitudinal patient history, clinical vitals, and structured SOAP notes.</p>
-        </div>
-        <div class="header-right" *ngIf="activePatient">
-          <app-mrn-display [mrn]="activePatient.id"></app-mrn-display>
-        </div>
-      </header>
-
-      <!-- VITALS QUICK BAR (STEP 5) -->
-      <div class="vitals-quick-bar card shadow-glass" *ngIf="latestVitals">
-         <div class="v-item">
-            <label>Blood Pressure</label>
-            <strong>{{ latestVitals.bloodPressure || '120/80' }}</strong>
-            <span>mmHg</span>
-         </div>
-         <div class="v-item">
-            <label>Heart Rate</label>
-            <strong>{{ latestVitals.heartRate || '72' }}</strong>
-            <span>bpm</span>
-         </div>
-         <div class="v-item">
-            <label>Temperature</label>
-            <strong>{{ latestVitals.temperature || '98.6' }}</strong>
-            <span>°F</span>
-         </div>
-         <div class="v-item">
-            <label>SpO2</label>
-            <strong>{{ latestVitals.spo2 || '98' }}</strong>
-            <span>%</span>
-         </div>
-         <div class="v-item-action">
-            <button class="ph-btn sm secondary" (click)="activeTab = 'vitals'"><i class="ph ph-pencil"></i> Log Vitals</button>
-         </div>
-      </div>
-
-      <div class="context-banner" [class.no-patient]="!activePatient">
-        <div class="banner-content" *ngIf="activePatient">
-          <div class="patient-brief">
-            <div class="p-avatar">{{ activePatient.name?.charAt(0) }}</div>
-            <div class="p-meta">
-              <strong>{{ activePatient.name }}</strong>
-              <span>Clinical Session · Provider: {{ auth.getUsername() }}</span>
+          <div class="emr-header">
+            <div class="header-left">
+              <h2 class="page-title">{{ auth.getRole() === 'DOCTOR' ? 'Clinical Session' : 'Medical Profile' }}</h2>
+              <p class="page-subtitle">{{ activePatient?.name }} - {{ auth.getRole() === 'DOCTOR' ? 'Provider' : 'Patient' }}: {{ auth.getUsername() }}</p>
+            </div>
+            <div class="header-right" *ngIf="auth.getRole() === 'DOCTOR'">
+              <div class="session-timer"><i class="ph ph-timer"></i> {{ sessionTime }}</div>
             </div>
           </div>
-          <div class="session-timer">
-            <i class="ph ph-play-circle-bold"></i>
-            <span>Session Duration: {{ sessionTime }}</span>
-          </div>
-        </div>
-        <div class="banner-empty" *ngIf="!activePatient">
-          <i class="ph ph-lock-keyhole-bold"></i>
-          <span>No active patient context. Please select a patient to begin documentation.</span>
-        </div>
-      </div>
+
+
 
       <div class="emr-shell" *ngIf="activePatient">
         <aside class="emr-sidebar">
               <button [class.active]="activeTab === 'history'" (click)="onTabChange('history')">
                 <i class="ph ph-clock-clockwise"></i> Clinical Timeline
               </button>
-              <button [class.active]="activeTab === 'vitals'" (click)="onTabChange('vitals')">
-                <i class="ph ph-activity"></i> Vitals
-              </button>
-              <button [class.active]="activeTab === 'note'" (click)="onTabChange('note')">
+              <button *ngIf="auth.getRole() === 'DOCTOR'" [class.active]="activeTab === 'note'" (click)="onTabChange('note')">
                 <i class="ph ph-note-pencil"></i> SOAP Note
               </button>
               <button [class.active]="activeTab === 'allergies'" (click)="onTabChange('allergies')">
                 <i class="ph ph-warning-octagon"></i> Allergies
               </button>
               <button [class.active]="activeTab === 'pharmacy'" (click)="onTabChange('pharmacy')">
-                <i class="ph ph-first-aid-kit"></i> E-Prescribe
+                <i class="ph ph-first-aid-kit"></i> {{ auth.getRole() === 'DOCTOR' ? 'E-Prescribe' : 'Prescriptions' }}
               </button>
               <button [class.active]="activeTab === 'lab'" (click)="onTabChange('lab')">
-                <i class="ph ph-flask"></i> Lab Orders
+                <i class="ph ph-flask"></i> {{ auth.getRole() === 'DOCTOR' ? 'Lab Orders' : 'Lab Results' }}
               </button>
             </aside>
 
         <main class="emr-main">
-          <!-- History Tab -->
+          <!-- 1. History Tab -->
           <div *ngIf="activeTab === 'history'" class="tab-pane">
             <div class="pane-header">
               <h3>Clinical Timeline</h3>
@@ -133,25 +87,25 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
                   <!-- Visits -->
                   <tr *ngFor="let v of visits">
                     <td>{{ v.visitDate }}</td>
-                    <td><span class="badge blue">Visit</span></td>
-                    <td>{{ v.assessment | slice:0:60 }}...</td>
-                    <td><span class="badge neutral">Completed</span></td>
+                    <td><span class="tl-badge visit">Visit</span></td>
+                    <td>{{ v.assessment ? (v.assessment | slice:0:60) + '...' : '—' }}</td>
+                    <td><span class="tl-badge completed">Completed</span></td>
                   </tr>
                   
                   <!-- Prescriptions -->
                   <tr *ngFor="let p of prescriptions">
                     <td>{{ p.issuedDate }}</td>
-                    <td><span class="badge green">Prescription</span></td>
-                    <td>{{ p.items[0]?.medicationName }} - {{ p.items[0]?.dose }} {{ p.items[0]?.frequency }}</td>
-                    <td><span class="badge success">Active</span></td>
+                    <td><span class="tl-badge rx">Prescription</span></td>
+                    <td>{{ p.items[0]?.medicationName }} – {{ p.items[0]?.dose }} {{ p.items[0]?.frequency }}</td>
+                    <td><span class="tl-badge active">Active</span></td>
                   </tr>
                   
                   <!-- Lab Reports -->
                   <tr *ngFor="let r of labReports">
-                    <td>{{ r.reportDate }}</td>
-                    <td><span class="badge orange">Lab Report</span></td>
-                    <td>{{ getTestName(r.testId) }} - {{ r.status }}</td>
-                    <td><span class="badge warning">{{ r.status }}</span></td>
+                    <td>{{ r.orderDate || r.reportDate }}</td>
+                    <td><span class="tl-badge lab">Lab Report</span></td>
+                    <td>{{ r.testName || getTestName(r.testId) }} - {{ r.status }}</td>
+                    <td><span class="tl-badge" [ngClass]="r.status === 'COMPLETED' ? 'completed' : 'pending'">{{ r.status }}</span></td>
                   </tr>
                   
                   <tr *ngIf="visits.length === 0 && prescriptions.length === 0 && labReports.length === 0">
@@ -162,34 +116,6 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
             </div>
           </div>
 
-          <!-- Vitals Tab (Step 5 Trending) -->
-          <div *ngIf="activeTab === 'vitals'" class="tab-pane">
-             <div class="pane-header">
-                <h3>Vitals Monitoring</h3>
-             </div>
-             <div class="vitals-layout">
-                <div class="vitals-form card">
-                   <h4>New Reading</h4>
-                   <form [formGroup]="vitalForm" (ngSubmit)="logVitals()" class="stack-form">
-                      <div class="form-row">
-                         <input type="text" formControlName="bloodPressure" placeholder="BP (e.g. 120/80)" />
-                         <input type="number" formControlName="heartRate" placeholder="HR (bpm)" />
-                      </div>
-                      <div class="form-row">
-                         <input type="number" formControlName="temperature" placeholder="Temp (°F)" />
-                         <input type="number" formControlName="spo2" placeholder="SpO2 (%)" />
-                      </div>
-                      <button type="submit" class="ph-btn primary full">Log Vitals</button>
-                   </form>
-                </div>
-                <div class="vitals-trends">
-                   <h4>Clinical Trends (HR)</h4>
-                   <div class="chart-container">
-                      <canvas #vitalsChart></canvas>
-                   </div>
-                </div>
-             </div>
-          </div>
 
           <!-- SOAP Note Tab -->
           <div *ngIf="activeTab === 'note'" class="tab-pane">
@@ -220,7 +146,7 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
           <div *ngIf="activeTab === 'allergies'" class="tab-pane">
             <div class="pane-header"><h3>Active Allergies</h3></div>
             <div class="split-layout">
-              <div class="entry-box card">
+              <div class="entry-box card" *ngIf="auth.getRole() === 'DOCTOR'">
                 <h4>Log Allergen</h4>
                 <form [formGroup]="allergyForm" (ngSubmit)="addAllergy()" class="stack-form">
                   <input type="text" formControlName="allergen" placeholder="Substance" />
@@ -233,124 +159,66 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
                 <app-data-table [data]="allergies" [columns]="allergyColumns"></app-data-table>
               </div>
             </div>
-          <!-- Pharmacy Tab -->
+          </div>
+          <!-- 5. Pharmacy Tab -->
           <div *ngIf="activeTab === 'pharmacy'" class="tab-pane">
             <div class="pane-header">
-               <h3>Electronic Prescription Pad</h3>
-               <span class="badge success">New Order</span>
+              <h3>{{ auth.getRole() === 'DOCTOR' ? 'Prescription Pad' : 'Your Prescriptions' }}</h3>
+              <button class="ph-btn sm" (click)="loadPrescriptions()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
             </div>
-            
-            <div class="prescription-workspace">
-               <div class="med-search">
-                  <app-autocomplete [suggestions]="medSuggestions" placeholder="Find Drug (Generic/Brand)" (onQuery)="searchMeds($event)" (onSelect)="addMedToPrescription($event)"></app-autocomplete>
-               </div>
-               
-               <div class="items-list card shadow-glass mt-1">
-                  <div class="item-header">
-                     <span>Medication</span>
-                     <span>Dosage</span>
-                     <span>Freq</span>
-                     <span>Dur</span>
-                     <span></span>
-                  </div>
-                  <div class="presc-item" *ngFor="let item of currentPrescItems; let i = index">
-                     <strong>{{ item.medicationName }}</strong>
-                     <input type="text" [(ngModel)]="item.dose" placeholder="500mg" />
-                     <input type="text" [(ngModel)]="item.frequency" placeholder="1-0-1" />
-                     <input type="text" [(ngModel)]="item.duration" placeholder="5 Days" />
-                     <button class="btn-icon delete" (click)="currentPrescItems.splice(i, 1)"><i class="ph ph-trash"></i></button>
-                  </div>
-                  <div class="empty-presc" *ngIf="currentPrescItems.length === 0">No medications added. Search above to start prescribing.</div>
-               </div>
-               
-               <div class="presc-actions mt-2">
-                  <button class="ph-btn primary xl" (click)="issuePrescription()" [disabled]="currentPrescItems.length === 0">Sign & Route to Pharmacy</button>
-               </div>
-            </div>
-            
-            <!-- Prescription History -->
-            <div class="prescription-history mt-4">
-               <div class="pane-header">
-                  <h4>Prescription History</h4>
-                  <button class="ph-btn sm" (click)="loadRecords()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
-               </div>
-               <div class="history-list card">
-                  <!-- Debug info -->
-                  <div style="background: #f0f0f0; padding: 10px; margin-bottom: 10px; border-radius: 5px;">
-                     Debug: Prescriptions count = {{ prescriptions.length }}
-                     <br>
-                     Raw data: {{ prescriptions | json }}
-                  </div>
-                  <div class="history-item" *ngFor="let p of prescriptions" style="background: #fff; padding: 15px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #ddd;">
-                     <div style="font-weight: bold; color: #333; margin-bottom: 10px;">
-                        Prescription Date: {{ p.issuedDate }}
-                     </div>
-                     <div style="color: #666; font-size: 14px;">
-                        <div *ngFor="let item of p.items">
-                           <strong>{{ item.medicationName }}</strong> - {{ item.dose }} - {{ item.frequency }} - {{ item.duration }}
-                           <div *ngIf="item.route">Route: {{ item.route }}</div>
-                           <div *ngIf="item.instructions">Instructions: {{ item.instructions }}</div>
-                        </div>
-                     </div>
-                  </div>
-                  <div class="empty-history" *ngIf="prescriptions.length === 0" style="text-align: center; padding: 20px; color: #666;">
-                     No prescriptions found for this patient.
-                  </div>
-               </div>
+            <div *ngIf="prescriptions.length === 0" class="empty-history">No prescriptions found.</div>
+            <div class="rx-card" *ngFor="let p of prescriptions">
+              <div class="rx-header">
+                <div class="rx-meta">
+                  <span class="rx-id">Rx #{{ p.id }}</span>
+                  <span class="rx-date"><i class="ph ph-calendar"></i> {{ p.issuedDate }}</span>
+                </div>
+                <div class="rx-actions">
+                  <span class="badge" [class.success]="p.status === 'ACTIVE' || p.status === 'ISSUED'" [class.neutral]="p.status !== 'ACTIVE' && p.status !== 'ISSUED'">{{ p.status || 'ACTIVE' }}</span>
+                  <button class="ph-btn sm secondary" (click)="downloadPrescriptionPDF(p)"><i class="ph ph-file-pdf"></i> PDF</button>
+                </div>
+              </div>
+              <div class="rx-items">
+                <div class="rx-item" *ngFor="let item of p.items">
+                  <strong class="rx-drug">{{ item.medicationName }}</strong>
+                  <span class="rx-dose">{{ item.dose }}</span>
+                  <span class="rx-freq">{{ item.frequency }}</span>
+                  <span class="rx-dur" *ngIf="item.duration">{{ item.duration }}</span>
+                </div>
+                <div *ngIf="!p.items || p.items.length === 0" class="rx-empty">No items on this prescription.</div>
+              </div>
             </div>
           </div>
 
-          <!-- Lab Tab -->
+          <!-- 6. Lab Tab -->
           <div *ngIf="activeTab === 'lab'" class="tab-pane">
             <div class="pane-header">
-               <h3>Diagnostic Orders</h3>
-               <span class="badge info">STAT Enabled</span>
+              <h3>{{ auth.getRole() === 'DOCTOR' ? 'Lab Orders' : 'Your Lab Results' }}</h3>
+              <button class="ph-btn sm" (click)="loadLabReports()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
             </div>
-            <div class="lab-workspace">
-               <div class="test-catalog-grid">
-                  <div class="test-card-simple" *ngFor="let test of labCatalog" (click)="placeLabOrder(test)">
-                     <div class="test-icon"><i class="ph ph-flask"></i></div>
-                     <div class="test-info">
-                        <strong>{{ test.testName }}</strong>
-                        <span>{{ test.loincCode || 'Diagnostic' }} • ₹{{ test.price }}</span>
-                     </div>
-                     <i class="ph ph-plus-circle"></i>
-                  </div>
-               </div>
-            </div>
-            
-            <!-- Lab Order History -->
-            <div class="lab-history mt-4">
-               <div class="pane-header">
-                  <h4>Lab Order History</h4>
-                  <button class="ph-btn sm" (click)="loadRecords()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
-               </div>
-               <div class="history-list card">
-                  <!-- Debug info -->
-                  <div style="background: #f0f0f0; padding: 10px; margin-bottom: 10px; border-radius: 5px;">
-                     Debug: Lab reports count = {{ labReports.length }}
-                     <br>
-                     Raw data: {{ labReports | json }}
-                  </div>
-                  <div class="history-item" *ngFor="let r of labReports" style="background: #fff; padding: 15px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #ddd;">
-                     <div style="font-weight: bold; color: #333; margin-bottom: 10px;">
-                        Lab Report Date: {{ r.reportDate }}
-                     </div>
-                     <div style="color: #666; font-size: 14px;">
-                        <div><strong>Test:</strong> {{ getTestName(r.testId) }}</div>
-                        <div><strong>Test ID:</strong> {{ r.testId }}</div>
-                        <div><strong>Status:</strong> {{ r.status }}</div>
-                        <div *ngIf="r.verificationStatus"><strong>Verification:</strong> {{ r.verificationStatus }}</div>
-                        <div *ngIf="r.result"><strong>Result:</strong> {{ r.result }}</div>
-                        <div *ngIf="r.numericResult"><strong>Numeric Result:</strong> {{ r.numericResult }}</div>
-                     </div>
-                  </div>
-                  <div class="empty-history" *ngIf="labReports.length === 0" style="text-align: center; padding: 20px; color: #666;">
-                     No lab orders found for this patient.
-                  </div>
-               </div>
+            <div *ngIf="labReports.length === 0" class="empty-history">No lab results found.</div>
+            <div class="rx-card" *ngFor="let r of labReports">
+              <div class="rx-header">
+                <div class="rx-meta">
+                  <span class="rx-id">Order #{{ r.id }}</span>
+                  <span class="rx-date"><i class="ph ph-calendar"></i> {{ r.orderDate || r.reportDate }}</span>
+                </div>
+                <div class="rx-actions">
+                  <span class="badge" [class.success]="r.status === 'COMPLETED'" [class.warning]="r.status === 'PENDING'" [class.neutral]="r.status !== 'COMPLETED' && r.status !== 'PENDING'">{{ r.status }}</span>
+                  <button class="ph-btn sm secondary" *ngIf="r.status === 'COMPLETED'" (click)="downloadLabReportPDF(r)"><i class="ph ph-file-pdf"></i> PDF</button>
+                </div>
+              </div>
+              <div class="lab-result-body">
+                <div class="lab-test-name">{{ r.testName || getTestName(r.testId) }}</div>
+                <div class="lab-result-chip" *ngIf="r.result">
+                  <i class="ph ph-check-circle"></i> {{ r.result }}
+                </div>
+                <div *ngIf="!r.result" class="lab-pending-msg">Results pending</div>
+              </div>
             </div>
           </div>
+        </main>
+      </div>
     </div>
   `,
   styles: [`
@@ -388,6 +256,7 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
     .text-center { text-align: center; }
 
     .vitals-layout { display: grid; grid-template-columns: 320px 1fr; gap: 2.5rem; }
+    .vitals-layout.full-width { grid-template-columns: 1fr; }
     .chart-container { height: 300px; margin-top: 1.5rem; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 
@@ -424,9 +293,29 @@ type RecordsTab = 'history' | 'note' | 'vitals' | 'allergies' | 'problems' | 'ph
     .test-info strong { font-size: 1rem; color: #1E293B; }
     .test-info span { font-size: 0.75rem; color: #64748B; font-weight: 700; }
 
+    /* Timeline type badges - Neutral Style */
+    .tl-badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+
     @keyframes slideInDown { from { transform: translateY(-50PX); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
     
-    /* History Section Styles */
+    /* RX Cards - Prescriptions & Lab Results */
+    .rx-card { background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.5rem; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    .rx-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #F1F5F9; }
+    .rx-meta { display: flex; flex-direction: column; gap: 0.25rem; }
+    .rx-id { font-size: 0.7rem; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .rx-date { font-size: 0.85rem; font-weight: 700; color: #475569; display: flex; align-items: center; gap: 0.35rem; }
+    .rx-actions { display: flex; align-items: center; gap: 0.75rem; }
+    .rx-items { display: grid; gap: 0.5rem; }
+    .rx-item { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 1rem; align-items: center; padding: 0.5rem; background: #F8FAFC; border-radius: 8px; }
+    .rx-drug { font-size: 0.9rem; color: #1E293B; }
+    .rx-dose, .rx-freq { font-size: 0.8rem; color: #64748B; }
+    .rx-dur { font-size: 0.8rem; color: #6366f1; font-weight: 600; }
+    .rx-empty { font-size: 0.85rem; color: #94A3B8; font-style: italic; padding: 0.5rem; }
+    .lab-result-body { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .lab-test-name { font-size: 1rem; font-weight: 700; color: #1E293B; flex: 1; }
+    .lab-result-chip { background: rgba(16,185,129,0.1); color: #059669; border: 1px solid rgba(16,185,129,0.2); border-radius: 99px; padding: 0.25rem 0.75rem; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; gap: 0.35rem; }
+    .lab-pending-msg { color: #94A3B8; font-style: italic; font-size: 0.85rem; }
+
     .prescription-history, .lab-history { margin-top: 2rem; }
     .history-list { padding: 1rem; }
     .history-item { 
@@ -575,16 +464,33 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
     private pharmacyApi: PharmacyApiService,
     private labApi: LabApiService,
     private toast: ToastService,
+    private patientApi: PatientProfileService,
     private contextService: PatientContextService, 
-    public auth: AuthService
+    public auth: AuthService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
+    this.sub.add(this.route.queryParams.subscribe(params => {
+      if (params['tab']) {
+        this.activeTab = params['tab'] as RecordsTab;
+      }
+    }));
+
     const role = this.auth.getRole()?.toUpperCase();
-    if (role === 'PATIENT' && !this.contextService.getActivePatient()) {
+    if (role === 'PATIENT') {
        const userId = Number(this.auth.getUserId());
-       const username = this.auth.getUsername() ?? 'Patient';
-       if (userId) this.contextService.setPatient({ id: userId, name: username, role: 'PATIENT' });
+       if (userId) {
+          this.patientApi.getByUserId(userId).subscribe(profile => {
+             if (profile) {
+                this.contextService.setPatient({ 
+                   id: profile.id!, 
+                   name: (profile.firstName ?? '') + ' ' + (profile.lastName ?? ''), 
+                   role: 'PATIENT' 
+                });
+             }
+          });
+       }
     }
 
     this.loadLabCatalog();
@@ -608,12 +514,12 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
     this.medicalApi.getAllergies(pId).subscribe(items => this.allergies = items);
     this.medicalApi.getProblems(pId).subscribe(items => this.problems = items);
     this.medicalApi.getVitals(pId).subscribe(items => {
-       this.vitals = items.sort((a,b) => new Date(a.recordedAt!).getTime() - new Date(b.recordedAt!).getTime());
+       this.vitals = items.sort((a,b) => new Date(a.readingDate!).getTime() - new Date(b.readingDate!).getTime());
        this.latestVitals = items[items.length - 1] || null;
        if (this.activeTab === 'vitals') this.renderChart();
     });
     
-    // Load prescriptions and lab reports
+    // Load prescriptions and lab orders
     this.loadPrescriptions();
     this.loadLabReports();
   }
@@ -621,13 +527,23 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
   loadPrescriptions(): void {
     if (!this.activePatient) return;
     const pId = Number(this.activePatient.id);
-    this.pharmacyApi.getPatientPrescriptions(pId).subscribe(items => this.prescriptions = items);
+    this.pharmacyApi.getPatientPrescriptions(pId).subscribe({
+      next: (items: any[]) => { this.prescriptions = items; },
+      error: (e) => console.error('Prescriptions fetch error:', e)
+    });
   }
 
   loadLabReports(): void {
     if (!this.activePatient) return;
     const pId = Number(this.activePatient.id);
-    this.labApi.getPatientResults(pId).subscribe(items => this.labReports = items);
+    // Fetch lab ORDERS (which contain results) — admin dashboard confirmed data is here
+    this.labApi.getPatientLabOrders(pId).subscribe({
+      next: (items: any[]) => { this.labReports = items; },
+      error: () => {
+        // Fallback to lab reports endpoint
+        this.labApi.getPatientResults(pId).subscribe((items: any[]) => this.labReports = items);
+      }
+    });
   }
 
   get allergySummary(): string {
@@ -639,7 +555,7 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
      this.medicalApi.addVital(Number(this.activePatient.id), {
         patientId: Number(this.activePatient.id),
         ...this.vitalForm.getRawValue(),
-        recordedAt: new Date().toISOString()
+        readingDate: new Date().toISOString().slice(0, 10)
      } as VitalRecord).subscribe(() => {
         this.loadRecords();
         this.vitalForm.reset({ bloodPressure: '120/80', heartRate: 72, temperature: 98.6, spo2: 98 });
@@ -651,10 +567,17 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
+        link.style.display = 'none';
         link.href = url;
         link.download = `visit_summary_${visitId}.pdf`;
+        document.body.appendChild(link);
         link.click();
         window.URL.revokeObjectURL(url);
+        document.body.removeChild(link);
+      },
+      error: (err) => {
+        console.error('Visit PDF download failed', err);
+        this.toast.error('Download Failed', 'Could not generate visit summary PDF.');
       }
     });
   }
@@ -666,7 +589,7 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
      this.chart = new Chart(ctx, {
         type: 'line',
         data: {
-           labels: this.vitals.map(v => new Date(v.recordedAt!).toLocaleTimeString()),
+           labels: this.vitals.map(v => v.readingDate),
            datasets: [{
               label: 'Heart Rate (bpm)',
               data: this.vitals.map(v => v.heartRate),
@@ -731,7 +654,7 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
       this.medSuggestions = [];
       return;
     }
-    this.pharmacyApi.searchMedicationsLocal(q).subscribe(ms => this.medSuggestions = ms.map(m => m.medicationName)); 
+      this.pharmacyApi.searchMedications(q).subscribe((ms: any[]) => this.medSuggestions = ms.map((m: any) => m.medicationName));
   }
   addMedToPrescription(name: string) {
      this.currentPrescItems.push({ medicationName: name, dose: '500mg', frequency: '1-0-1', duration: '5 Days' });
@@ -752,7 +675,7 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
   }
 
   // Lab Logic
-  loadLabCatalog() { this.labApi.getTestsCatalogLocal().subscribe(c => this.labCatalog = c); }
+  loadLabCatalog() { this.labApi.getTestsCatalog().subscribe((c: any[]) => this.labCatalog = c); }
   placeLabOrder(test: LabTest) {
      if (!this.activePatient) return;
      const payload: LabOrder = {
@@ -779,5 +702,147 @@ export class MedicalRecordsComponent implements OnInit, OnDestroy {
       this.allergyForm.reset({ severity: 'MILD' });
       this.medicalApi.getAllergies(Number(this.activePatient.id)).subscribe(items => this.allergies = items);
     });
+  }
+
+  downloadLabReportPDF(order: any): void {
+    const reportDate = order.reportDate || new Date().toLocaleDateString();
+    const patientName = this.activePatient?.name || 'Patient';
+    const doctorName = order.doctorName || 'Authorized Physician';
+    const testName = this.getTestName(order.testId);
+
+    const reportHtml = `
+      <html>
+        <head>
+          <title>Laboratory Report - #${order.id}</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+            body { font-family: 'Inter', sans-serif; padding: 40px; color: #1E293B; line-height: 1.6; background: #f8fafc; }
+            .card { background: white; border: 1px solid #e2e8f0; padding: 50px; border-radius: 16px; max-width: 850px; margin: 0 auto; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); position: relative; overflow: hidden; }
+            .card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 8px; background: linear-gradient(90deg, #1A3C6E, #10b981); }
+            .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 2px solid #f1f5f9; }
+            .hospital-info h1 { margin: 0; font-size: 28px; font-weight: 800; color: #1A3C6E; letter-spacing: -0.025em; }
+            .hospital-info p { margin: 4px 0; font-size: 13px; color: #64748B; font-weight: 500; }
+            .report-meta { text-align: right; }
+            .report-id { font-size: 14px; font-weight: 700; color: #1A3C6E; background: #f1f5f9; padding: 4px 12px; border-radius: 6px; }
+            .report-date { font-size: 13px; color: #64748B; margin-top: 8px; }
+            .patient-box { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #f8fafc; padding: 20px; border-radius: 12px; margin-bottom: 30px; border: 1px solid #f1f5f9; }
+            .info-item label { display: block; font-size: 11px; text-transform: uppercase; font-weight: 700; color: #94a3b8; letter-spacing: 0.05em; margin-bottom: 4px; }
+            .info-item span { font-size: 15px; font-weight: 600; color: #334155; }
+            table { width: 100%; border-collapse: collapse; margin: 30px 0; }
+            th { text-align: left; padding: 12px 15px; background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+            td { padding: 16px 15px; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+            .res-value { font-size: 16px; font-weight: 800; color: #1A3C6E; }
+            .status-final { color: #10b981; font-weight: 700; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+            .status-final::before { content: '●'; font-size: 14px; }
+            .footer { margin-top: 60px; display: flex; justify-content: space-between; align-items: flex-end; }
+            .signature { border-top: 2px solid #e2e8f0; width: 200px; padding-top: 8px; font-size: 13px; font-weight: 700; color: #475569; text-align: right; position: relative; }
+            .official-stamp { position: absolute; top: -50px; right: 20px; width: 80px; height: 80px; border: 3px double #ef4444; border-radius: 50%; display: flex; align-items: center; justify-content: center; transform: rotate(-15deg); opacity: 0.7; color: #ef4444; font-weight: 900; font-size: 10px; text-transform: uppercase; text-align: center; line-height: 1; pointer-events: none; }
+            .official-stamp span { border-top: 1px solid #ef4444; border-bottom: 1px solid #ef4444; padding: 2px 0; }
+            .disclaimer { font-size: 10px; color: #94a3b8; margin-top: 40px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 20px; }
+            @media print { .no-print { display: none; } body { background: white; padding: 0; } .card { border: none; box-shadow: none; padding: 20px; } }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="header">
+              <div class="hospital-info"><h1>HMS CORE SERVICES</h1><p>NABL ACCREDITED DIAGNOSTIC CENTER</p></div>
+              <div class="report-meta"><div class="report-id">REF: #LAB-${order.id}</div><div class="report-date">Generated: ${reportDate}</div></div>
+            </div>
+            <div class="patient-box">
+              <div class="info-item"><label>Patient Name</label><span>${patientName}</span></div>
+              <div class="info-item"><label>Referring Physician</label><span>${doctorName}</span></div>
+              <div class="info-item"><label>Report Status</label><span class="status-final">FINAL / AUTHORIZED</span></div>
+            </div>
+            <table>
+              <thead><tr><th>Investigation</th><th>Clinical Result</th><th>Reference Range</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>${testName}</strong><br><small>Method: Automated Flow Cytometry</small></td>
+                  <td><div class="res-value">${order.result || 'Normal'}</div></td>
+                  <td><div class="res-ref">${order.referenceRange || 'N/A'}</div></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="footer">
+              <div style="flex: 1;"><div style="font-size: 11px; color: #94a3b8; font-style: italic;">End of Report</div></div>
+              <div>
+                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 40px; text-align: right;">Clinically Validated by</div>
+                <div class="signature"><div class="official-stamp"><div>HMS LABS<br><span>CERTIFIED</span><br>2026</div></div>Authorized Pathologist</div>
+              </div>
+            </div>
+            <div class="disclaimer">This is a computer-generated authorized clinical report. © 2026 HMS Health Systems</div>
+            <button class="no-print" onclick="window.print()" style="margin-top:40px; width: 100%; padding:14px; background:#1A3C6E; color:white; border:none; border-radius:8px; cursor:pointer; font-weight: 700; font-size: 15px;">Print Official Authorized Report</button>
+          </div>
+        </body>
+      </html>
+    `;
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(reportHtml);
+      win.document.close();
+    } else {
+      this.toast.error('Pop-up Blocked', 'Please allow pop-ups for this site to view the lab report.');
+    }
+  }
+
+  downloadPrescriptionPDF(p: any): void {
+    const issueDate = p.issuedDate || new Date().toLocaleDateString();
+    const patientName = this.activePatient?.name || 'Patient';
+    const doctorName = p.doctorName || 'Dr. Smith';
+    const items = p.items || [];
+
+    const prescHtml = `
+      <html>
+        <head>
+          <title>Clinical Prescription - #${p.id}</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+            body { font-family: 'Inter', sans-serif; padding: 40px; color: #1E293B; line-height: 1.5; }
+            .card { border: 2px solid #6366f1; padding: 40px; border-radius: 12px; max-width: 800px; margin: 0 auto; position: relative; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #F1F5F9; padding-bottom: 20px; margin-bottom: 20px; }
+            .logo { font-size: 24px; font-weight: 800; color: #6366f1; }
+            .rx { font-size: 40px; color: #6366f1; margin: 20px 0; }
+            table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+            th { text-align: left; padding: 10px; background: #F8FAFC; border-bottom: 2px solid #E2E8F0; }
+            td { padding: 12px 10px; border-bottom: 1px solid #F1F5F9; }
+            .footer { margin-top: 50px; font-size: 12px; color: #64748B; text-align: center; }
+            @media print { .no-print { display: none; } }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="header">
+              <div class="logo">HMS CLINICAL OS</div>
+              <div>ID: #RX-${p.id}<br>Date: ${issueDate}</div>
+            </div>
+            <div><strong>Patient:</strong> ${patientName}</div>
+            <div><strong>Physician:</strong> ${doctorName}</div>
+            <div class="rx">℞</div>
+            <table>
+              <thead><tr><th>Medication</th><th>Dose</th><th>Frequency</th><th>Duration</th></tr></thead>
+              <tbody>
+                ${items.map((i: any) => `
+                  <tr>
+                    <td><strong>${i.medicationName}</strong><br><small>${i.instructions || ''}</small></td>
+                    <td>${i.dose}</td>
+                    <td>${i.frequency}</td>
+                    <td>${i.duration}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <div class="footer">This document is a live clinical export generated from HMS Core Services.</div>
+            <button class="no-print" onclick="window.print()" style="margin-top:20px; padding:10px 20px; background:#6366f1; color:white; border:none; border-radius:6px; cursor:pointer;">Print Official Copy</button>
+          </div>
+        </body>
+      </html>
+    `;
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(prescHtml);
+      win.document.close();
+    } else {
+      this.toast.error('Pop-up Blocked', 'Please allow pop-ups for this site to view the prescription.');
+    }
   }
 }

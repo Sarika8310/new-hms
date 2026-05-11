@@ -110,6 +110,11 @@ public class LabController {
         return labService.getReportPdf(reportId);
     }
 
+    @GetMapping("/labs/orders/{id}/pdf")
+    public Map<String, Object> getPdfByOrderId(@PathVariable("id") Long orderId) {
+        return labService.getReportPdfByOrderId(orderId);
+    }
+
     @PutMapping("/lab-results/{id}/verify")
     public LabReport verifyReport(@PathVariable("id") Long reportId, @RequestBody(required = false) LabReportVerificationRequest request) {
         return labService.verifyReport(reportId, request);

@@ -63,17 +63,22 @@ public class ReportingService {
         document.add(new Paragraph(" "));
 
         // Prescription Details
-        Table table = new Table(2);
+        Table table = new Table(5);
         table.addCell("Medication");
-        table.addCell(prescription.getMedicationName());
         table.addCell("Dosage");
-        table.addCell(prescription.getDose());
         table.addCell("Frequency");
-        table.addCell(prescription.getFrequency());
         table.addCell("Duration");
-        table.addCell(prescription.getDuration());
         table.addCell("Instructions");
-        table.addCell(prescription.getInstructions());
+
+        if (prescription.getItems() != null) {
+            for (PrescriptionItemDto item : prescription.getItems()) {
+                table.addCell(item.getMedicationName());
+                table.addCell(item.getDose());
+                table.addCell(item.getFrequency());
+                table.addCell(item.getDuration());
+                table.addCell(item.getInstructions());
+            }
+        }
         document.add(table);
 
         document.add(new Paragraph(" "));
@@ -122,43 +127,94 @@ public class ReportingService {
     }
 
     public Map<String, Object> dashboardSummary() {
-        List<Map<String, Object>> apps = appointmentClient.getAllAppointments();
-        List<Map<String, Object>> invoices = billingClient.getAllInvoices();
+        List<Map<String, Object>> apps = null;
+        try { apps = appointmentClient.getAllAppointments(); } catch (Exception e) { System.err.println("Appt fetch failed: " + e.getMessage()); }
+
+        List<Map<String, Object>> invoices = null;
+        try { invoices = billingClient.getAllInvoices(); } catch (Exception e) { System.err.println("Billing fetch failed: " + e.getMessage()); }
+
+        List<Map<String, Object>> patients = null;
+        try { patients = patientClient.getAllPatients(); } catch (Exception e) { System.err.println("Patient fetch failed: " + e.getMessage()); }
+
+        List<Map<String, Object>> doctors = null;
+        try { doctors = doctorClient.getAllDoctors(); } catch (Exception e) { System.err.println("Doctor fetch failed: " + e.getMessage()); }
         
         String today = LocalDate.now().toString();
         
-        long todayAptCount = apps.stream()
-            .filter(a -> today.equals(a.get("appointmentDate")))
-            .count();
+        long todayAptCount = 0;
+        if (apps != null) {
+            todayAptCount = apps.stream()
+                .filter(a -> a != null && today.equals(getNormalizedDate(a.get("appointmentDate"))))
+                .count();
+        }
             
-        double todayRev = invoices.stream()
-            .filter(i -> "PAID".equals(i.get("status")) && today.equals(i.get("paidAt") != null ? i.get("paidAt").toString() : ""))
-            .mapToDouble(i -> ((Number) i.get("totalAmount")).doubleValue())
-            .sum();
+        double todayRev = 0.0;
+        if (invoices != null) {
+            todayRev = invoices.stream()
+                .filter(i -> i != null && "PAID".equals(i.get("status")))
+                .filter(i -> {
+                    Object paidAt = i.get("paidAt");
+                    if (paidAt == null) return false;
+                    String paidAtStr = paidAt.toString();
+                    return paidAtStr.startsWith(today); 
+                })
+                .mapToDouble(i -> {
+                    Object amt = i.get("totalAmount");
+                    if (amt == null) return 0.0;
+                    return amt instanceof Number ? ((Number) amt).doubleValue() : 0.0;
+                })
+                .sum();
+        }
 
         return Map.of(
-            "totalPatients", safeSize(patientClient.getAllPatients()),
-            "activeDoctors", safeSize(doctorClient.getAllDoctors()),
+            "totalPatients", safeSize(patients),
+            "activeDoctors", safeSize(doctors),
             "todayAppointments", todayAptCount,
             "todayRevenue", todayRev
         );
     }
 
+    private String getNormalizedDate(Object dateObj) {
+        if (dateObj == null) return "";
+        if (dateObj instanceof List) {
+            List<?> list = (List<?>) dateObj;
+            if (list.size() >= 3) {
+                return String.format("%04d-%02d-%02d", 
+                    ((Number)list.get(0)).intValue(), 
+                    ((Number)list.get(1)).intValue(), 
+                    ((Number)list.get(2)).intValue());
+            }
+        }
+        if (dateObj instanceof Number) {
+            return java.time.Instant.ofEpochMilli(((Number)dateObj).longValue())
+                .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
+        }
+        String str = dateObj.toString();
+        if (str.contains("T")) return str.split("T")[0];
+        return str;
+    }
+
     public Map<String, Object> departmentLoad() { 
-        List<Map<String, Object>> apps = appointmentClient.getAllAppointments();
+        List<Map<String, Object>> apps = null;
+        try { apps = appointmentClient.getAllAppointments(); } catch (Exception e) { System.err.println("departmentLoad appt fetch failed: " + e.getMessage()); }
+        if (apps == null) {
+            return Map.of("OPD", 0, "Telemedicine", 0, "Emergency", 0, "Laboratory", 0);
+        }
         String today = LocalDate.now().toString();
         
-        long opd = apps.stream().filter(a -> today.equals(a.get("appointmentDate")) && "OPD".equals(a.get("type"))).count();
-        long tele = apps.stream().filter(a -> today.equals(a.get("appointmentDate")) && "TELEMEDICINE".equals(a.get("type"))).count();
-        long emergency = apps.stream().filter(a -> today.equals(a.get("appointmentDate")) && "EMERGENCY".equals(a.get("type"))).count();
+        long opd = apps.stream().filter(a -> a != null && today.equals(getNormalizedDate(a.get("appointmentDate"))) && "OPD".equals(a.get("type"))).count();
+        long tele = apps.stream().filter(a -> a != null && today.equals(getNormalizedDate(a.get("appointmentDate"))) && "TELEMEDICINE".equals(a.get("type"))).count();
+        long emergency = apps.stream().filter(a -> a != null && today.equals(getNormalizedDate(a.get("appointmentDate"))) && "EMERGENCY".equals(a.get("type"))).count();
+        long followUp = apps.stream().filter(a -> a != null && today.equals(getNormalizedDate(a.get("appointmentDate"))) && "FOLLOW_UP".equals(a.get("type"))).count();
+        long consultation = apps.stream().filter(a -> a != null && today.equals(getNormalizedDate(a.get("appointmentDate"))) && "CONSULTATION".equals(a.get("type"))).count();
 
-        // Simulated capacity %
-        return Map.of(
-            "OPD", Math.min(100, (int)(opd * 10)), 
-            "Telemedicine", Math.min(100, (int)(tele * 15)),
-            "Emergency", Math.min(100, (int)(emergency * 25)),
-            "Laboratory", 45 // Stub for lab load
-        ); 
+        Map<String, Object> result = new HashMap<>();
+        result.put("OPD", Math.min(100, (int)(opd * 5))); 
+        result.put("Telemedicine", Math.min(100, (int)(tele * 5)));
+        result.put("Emergency", Math.min(100, (int)(emergency * 10)));
+        result.put("Follow-Up", Math.min(100, (int)(followUp * 5)));
+        result.put("Consultation", Math.min(100, (int)(consultation * 5)));
+        return result;
     }
 
     public Map<String, Object> exportReport(String reportType, String format) {
@@ -170,32 +226,79 @@ public class ReportingService {
         return meta;
     }
 
-    public List<Map<String, Object>> doctorPerformance() { 
-        List<Map<String, Object>> doctors = doctorClient.getAllDoctors();
+    public List<Map<String, Object>> doctorPerformance() {
+        List<Map<String, Object>> doctors = null;
+        List<Map<String, Object>> apps = null;
+        try { doctors = doctorClient.getAllDoctors(); } catch (Exception e) { System.err.println("doctorPerf doctor fetch failed: " + e.getMessage()); }
+        try { apps = appointmentClient.getAllAppointments(); } catch (Exception e) { System.err.println("doctorPerf appt fetch failed: " + e.getMessage()); }
+        
+        if (doctors == null) return java.util.Collections.emptyList();
+        
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        if (apps != null) {
+            for (Map<String, Object> a : apps) {
+                Object docId = a.get("doctorId");
+                if (docId != null) {
+                    Long id = ((Number)docId).longValue();
+                    counts.put(id, counts.getOrDefault(id, 0L) + 1);
+                }
+            }
+        }
+
         return doctors.stream().map(d -> {
-            Map<String, Object> perf = new HashMap<>();
-            perf.put("id", d.get("id"));
+            Map<String, Object> perf = new java.util.HashMap<>();
+            Long id = ((Number)d.get("id")).longValue();
+            perf.put("id", id);
             perf.put("name", d.get("fullName"));
-            perf.put("rating", d.get("rating") != null ? d.get("rating") : 4.5);
-            perf.put("patients", (int)(Math.random() * 100)); // Simulated volume for now
+            perf.put("specialization", d.get("specialization"));
+            perf.put("rating", d.get("rating") != null ? d.get("rating") : 4.8);
+            perf.put("patients", counts.getOrDefault(id, 0L));
             return perf;
-        }).limit(5).toList();
+        }).sorted((a, b) -> ((Long)b.get("patients")).compareTo((Long)a.get("patients")))
+          .toList(); // removed .limit(5) — show ALL doctors
     }
 
     public Map<String, Object> appointmentVolume(String range) {
-        // Return 7 days of simulated volume for Chart.js
-        Map<String, Object> data = new HashMap<>();
+        List<Map<String, Object>> apps = null;
+        try { apps = appointmentClient.getAllAppointments(); } catch (Exception e) { System.err.println("apptVolume fetch failed: " + e.getMessage()); }
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        
         for (int i = 6; i >= 0; i--) {
-            data.put(LocalDate.now().minusDays(i).toString(), (int)(Math.random() * 20) + 5);
+            String date = LocalDate.now().minusDays(i).toString();
+            long count = 0;
+            if (apps != null) {
+                final List<Map<String, Object>> appsFinal = apps;
+                count = appsFinal.stream()
+                    .filter(a -> date.equals(getNormalizedDate(a.get("appointmentDate"))))
+                    .count();
+            }
+            data.put(date, count);
         }
         return data;
     }
 
     public Map<String, Object> revenue(String from, String to, String groupBy) {
-        // Return 7 days of simulated revenue for Chart.js
-        Map<String, Object> data = new HashMap<>();
+        List<Map<String, Object>> invoices = null;
+        try { invoices = billingClient.getAllInvoices(); } catch (Exception e) { System.err.println("revenue billing fetch failed: " + e.getMessage()); }
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        
         for (int i = 6; i >= 0; i--) {
-            data.put(LocalDate.now().minusDays(i).toString(), (int)(Math.random() * 5000) + 1000);
+            String date = LocalDate.now().minusDays(i).toString();
+            double rev = 0;
+            if (invoices != null) {
+                rev = invoices.stream()
+                    .filter(i1 -> i1 != null && "PAID".equals(i1.get("status")))
+                    .filter(i1 -> {
+                        Object paidAt = i1.get("paidAt");
+                        return paidAt != null && paidAt.toString().startsWith(date);
+                    })
+                    .mapToDouble(i1 -> {
+                        Object amt = i1.get("totalAmount");
+                        return amt instanceof Number ? ((Number) amt).doubleValue() : 0.0;
+                    })
+                    .sum();
+            }
+            data.put(date, rev);
         }
         return data;
     }

@@ -22,25 +22,6 @@ public class Prescription {
     @Column(name = "doctor_id")
     private Long doctorId;
 
-    @NotBlank
-    @Column(name = "medication_name")
-    private String medicationName;
-
-    @Column(name = "dose")
-    private String dose;
-
-    @Column(name = "frequency")
-    private String frequency;
-
-    @Column(name = "duration")
-    private String duration;
-
-    @Column(name = "route")
-    private String route;
-
-    @Column(name = "instructions")
-    private String instructions;
-
     @NotNull
     @Column(name = "issued_date")
     private LocalDate issuedDate;
@@ -60,24 +41,6 @@ public class Prescription {
 
     public Long getDoctorId() { return doctorId; }
     public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }
-
-    public String getMedicationName() { return medicationName; }
-    public void setMedicationName(String medicationName) { this.medicationName = medicationName; }
-
-    public String getDose() { return dose; }
-    public void setDose(String dose) { this.dose = dose; }
-
-    public String getFrequency() { return frequency; }
-    public void setFrequency(String frequency) { this.frequency = frequency; }
-
-    public String getDuration() { return duration; }
-    public void setDuration(String duration) { this.duration = duration; }
-
-    public String getRoute() { return route; }
-    public void setRoute(String route) { this.route = route; }
-
-    public String getInstructions() { return instructions; }
-    public void setInstructions(String instructions) { this.instructions = instructions; }
 
     public LocalDate getIssuedDate() { return issuedDate; }
     public void setIssuedDate(LocalDate issuedDate) { this.issuedDate = issuedDate; }

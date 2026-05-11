@@ -18,6 +18,8 @@ public class RegisterRequest {
     @Pattern(regexp = "ADMIN|DOCTOR|PATIENT", message = "Role must be ADMIN, DOCTOR, or PATIENT")
     private String role;
 
+    private String phone;
+
     public String getUsername() {
         return username;
     }
@@ -40,5 +42,13 @@ public class RegisterRequest {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 }

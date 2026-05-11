@@ -108,4 +108,4 @@ eureka:
 hms:
   security:
     jwt:
-      secret: ${HMS_JWT_SECRET:HMS_SUPER_SECRET_KEY_FOR_JWT_VALIDATION_123}
+      secret: ${HMS_JWT_SECRET:myDefaultSecretKeyForHMS2024!@#$%^&*()}

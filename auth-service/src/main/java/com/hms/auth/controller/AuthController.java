@@ -103,6 +103,22 @@ public class AuthController {
         authService.deleteUserByUsername(username);
         return ResponseEntity.ok(Map.of("message", "User deleted: " + username));
     }
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
+        authService.forgotPassword(request.get("phone"));
+        return ResponseEntity.ok(Map.of("message", "OTP sent to phone"));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
+        authService.verifyOtpAndResetPassword(
+            request.get("phone"),
+            request.get("otp"),
+            request.get("newPassword")
+        );
+        return ResponseEntity.ok(Map.of("message", "Password reset successful"));
+    }
+
     @PostMapping("/debug/super-reset")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> superReset(@RequestParam String password) {

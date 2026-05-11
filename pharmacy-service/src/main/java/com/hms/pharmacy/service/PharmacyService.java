@@ -67,6 +67,10 @@ public class PharmacyService {
         return prescriptionRepository.findByPatientIdOrderByIssuedDateDesc(patientId);
     }
 
+    public List<Prescription> getAllPrescriptions() {
+        return prescriptionRepository.findAll();
+    }
+
     public Map<String, Object> checkInteractions(List<Long> medicationIds) {
         List<Medication> meds = medicationRepository.findAllById(medicationIds);
         Map<String, Object> result = new HashMap<>();

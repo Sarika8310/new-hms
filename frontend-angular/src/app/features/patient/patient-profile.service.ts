@@ -26,7 +26,7 @@ export class PatientProfileService {
   constructor(private http: HttpClient) {}
 
   create(profile: PatientProfile): Observable<PatientProfile> {
-    return this.http.post<PatientProfile>(`${environment.apiBaseUrl}/patients/profiles`, profile);
+    return this.http.post<PatientProfile>(`${environment.apiBaseUrl}/patients`, profile);
   }
 
   getById(patientId: number): Observable<PatientProfile> {

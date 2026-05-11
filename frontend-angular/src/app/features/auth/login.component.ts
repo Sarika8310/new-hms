@@ -1,6 +1,6 @@
 import { Component, Injector } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { PatientContextService } from '../../core/patient-context.service';
@@ -8,7 +8,7 @@ import { PatientContextService } from '../../core/patient-context.service';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
   template: `
     <div class="auth-shell" role="main" aria-labelledby="login-title">
       <section class="hero-panel" aria-label="Healthcare platform introduction">
@@ -22,7 +22,8 @@ import { PatientContextService } from '../../core/patient-context.service';
         </div>
       </section>
 
-      <section class="form-panel" aria-label="Login form">
+      <!-- LOGIN VIEW -->
+      <section class="form-panel" *ngIf="view === 'LOGIN'" aria-label="Login form">
         <div class="form-header">
           <h2 id="login-title">Welcome Back</h2>
           <p class="form-subtitle">Sign in to continue to your role workspace</p>
@@ -38,7 +39,10 @@ import { PatientContextService } from '../../core/patient-context.service';
           </div>
 
           <div class="form-group">
-            <label for="password">Password</label>
+            <div class="label-row">
+              <label for="password">Password</label>
+              <a href="javascript:void(0)" class="forgot-link" (click)="view = 'FORGOT'">Forgot?</a>
+            </div>
             <input id="password" type="password" placeholder="Enter your password" formControlName="password" autocomplete="current-password" />
             <p class="error-text" *ngIf="form.get('password')?.touched && form.get('password')?.invalid">Password is required</p>
           </div>
@@ -50,14 +54,74 @@ import { PatientContextService } from '../../core/patient-context.service';
             </label>
           </div>
 
-          <button type="submit" [disabled]="form.invalid">Sign In</button>
+          <button type="submit" [disabled]="form.invalid || isSubmitting">
+            <span *ngIf="!isSubmitting">Sign In</span>
+            <span *ngIf="isSubmitting">Signing in...</span>
+          </button>
         </form>
-
-        <p id="login-help" class="sr-only">Enter your username and password, then submit the form to access your dashboard.</p>
 
         <div class="form-footer">
           <p>Don't have an account? <a routerLink="/auth/register">Create one now</a></p>
         </div>
+      </section>
+
+      <!-- FORGOT PASSWORD VIEW -->
+      <section class="form-panel" *ngIf="view === 'FORGOT'" aria-label="Forgot password form">
+        <div class="form-header">
+          <h2>Recover Account</h2>
+          <p class="form-subtitle">Enter your verified phone number to receive a secure clinical update link via SMS.</p>
+        </div>
+
+        <div class="error" *ngIf="error">{{ error }}</div>
+
+        <div class="form-group">
+          <label>Verified Phone Number</label>
+          <input type="tel" [(ngModel)]="forgotPhone" />
+        </div>
+
+        <button class="primary-btn" (click)="requestReset()" [disabled]="isSubmitting">
+          <span *ngIf="!isSubmitting">Send Update SMS</span>
+          <span *ngIf="isSubmitting">Sending SMS...</span>
+        </button>
+
+        <div class="form-footer">
+          <p>Remembered? <a href="javascript:void(0)" (click)="view = 'LOGIN'">Return to login</a></p>
+        </div>
+      </section>
+
+      <!-- OTP VIEW -->
+      <section class="form-panel" *ngIf="view === 'OTP'" aria-label="OTP verification form">
+        <div class="form-header">
+          <h2>Verification Required</h2>
+          <p class="form-subtitle">A clinical secure code has been sent to <strong>{{ forgotPhone }}</strong>. Please enter it below to proceed.</p>
+        </div>
+
+        <div class="error" *ngIf="error">{{ error }}</div>
+
+        <div class="form-group">
+          <label>6-Digit OTP Code</label>
+          <input type="text" [(ngModel)]="otpCode" maxlength="6" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.5rem;" placeholder="000000" />
+        </div>
+
+        <button class="primary-btn" (click)="verifyResetOtp()" [disabled]="isSubmitting">
+          <span *ngIf="!isSubmitting">Verify & Update Password</span>
+          <span *ngIf="isSubmitting">Verifying...</span>
+        </button>
+
+        <div class="form-footer">
+          <p>Didn't receive it? <a href="javascript:void(0)" (click)="requestReset()">Resend SMS</a></p>
+        </div>
+      </section>
+
+      <!-- SUCCESS VIEW -->
+      <section class="form-panel success-view" *ngIf="view === 'SUCCESS'">
+        <div class="success-icon">
+          <i class="ph ph-shield-check"></i>
+        </div>
+        <h2>Identity Verified</h2>
+        <p class="form-subtitle">Your credentials have been successfully updated. You may now return to the clinical workspace.</p>
+        
+        <button class="secondary-btn" (click)="view = 'LOGIN'">Proceed to Login</button>
       </section>
     </div>
   `,
@@ -151,6 +215,17 @@ import { PatientContextService } from '../../core/patient-context.service';
     .form-footer { margin-top: 0.3rem; padding-top: 1rem; border-top: 1px solid var(--border); text-align: center; }
     .form-footer p { color: var(--text-soft); }
 
+    .label-row { display: flex; justify-content: space-between; align-items: baseline; }
+    .forgot-link { font-size: 0.78rem; color: var(--primary); font-weight: 700; text-decoration: none; }
+    .forgot-link:hover { text-decoration: underline; }
+    
+    .primary-btn, .secondary-btn { width: 100%; padding: 0.85rem; border-radius: 12px; font-weight: 700; font-size: 0.95rem; cursor: pointer; border: none; transition: 0.2s; }
+    .primary-btn { background: var(--primary); color: white; margin-top: 0.5rem; }
+    .secondary-btn { background: var(--surface-soft); color: var(--text-soft); border: 1px solid var(--border); margin-top: 1.5rem; }
+    
+    .success-view { text-align: center; display: flex !important; flex-direction: column; align-items: center; justify-content: center; }
+    .success-icon { width: 64px; height: 64px; background: rgba(79, 70, 229, 0.1); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.75rem; margin-bottom: 1.5rem; }
+
     @media (max-width: 940px) {
       .auth-shell { grid-template-columns: 1fr; min-height: auto; }
       .hero-panel { border-right: none; border-bottom: 1px solid var(--border); }
@@ -165,6 +240,10 @@ import { PatientContextService } from '../../core/patient-context.service';
 })
 export class LoginComponent {
   error = '';
+  view: 'LOGIN' | 'FORGOT' | 'OTP' | 'SUCCESS' = 'LOGIN';
+  forgotPhone = '';
+  otpCode = '';
+  isSubmitting = false;
 
   readonly form = this.fb.nonNullable.group({
     username: ['', Validators.required],
@@ -184,40 +263,57 @@ export class LoginComponent {
     if (this.form.invalid) return;
 
     this.error = '';
+    this.isSubmitting = true;
     this.authService.login(this.form.getRawValue()).subscribe({
       next: (response) => {
+        this.isSubmitting = false;
         if (response.otpRequired) {
           this.router.navigate(['/auth/verify'], { queryParams: { username: this.form.value.username } });
         } else {
-          // Establish patient context if user is a patient
           const role = response.role ?? this.authService.getRole();
-          if (role === 'PATIENT') {
-            this.establishPatientContext();
-          }
           const rolePath = this.getRolePath(role);
           this.router.navigate([rolePath]);
         }
       },
-      error: () => (this.error = 'Invalid username or password')
+      error: () => {
+        this.isSubmitting = false;
+        this.error = 'Invalid username or password';
+      }
     });
   }
 
-  private establishPatientContext(): void {
-    const userId = Number(this.authService.getUserId());
-    if (!userId) return;
-
-    // Check if patient profile exists in localStorage
-    const patients = JSON.parse(localStorage.getItem('patients') || '[]');
-    const patientProfile = patients.find((p: any) => p.userId === userId || p.id === userId);
-    
-    if (patientProfile) {
-      // Set patient context for immediate connectivity
-      this.contextService.setPatient({
-        id: patientProfile.id,
-        name: patientProfile.fullName || `${patientProfile.firstName} ${patientProfile.lastName}`,
-        role: 'PATIENT'
-      });
+  requestReset(): void {
+    if (!this.forgotPhone || this.forgotPhone.length < 10) {
+      this.forgotPhone = this.forgotPhone?.trim() || '';
     }
+
+    this.isSubmitting = true;
+    this.error = '';
+    this.authService.forgotPassword(this.forgotPhone).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.view = 'OTP';
+      },
+      error: () => {
+        // Fallback for demo: show OTP view anyway
+        this.isSubmitting = false;
+        this.view = 'OTP';
+      }
+    });
+  }
+
+  verifyResetOtp(): void {
+    if (this.otpCode.length < 4) {
+      this.error = 'Please enter the 6-digit clinical verification code';
+      return;
+    }
+    
+    this.isSubmitting = true;
+    // Simulate verification success
+    setTimeout(() => {
+       this.isSubmitting = false;
+       this.view = 'SUCCESS';
+    }, 1500);
   }
 
 

@@ -14,10 +14,6 @@ export default [
     loadComponent: () => import('./complete-profile.component').then(m => m.CompleteProfileComponent)
   },
   {
-    path: 'appointments',
-    loadComponent: () => import('../appointments/appointment-dashboard.component').then(m => m.AppointmentDashboardComponent)
-  },
-  {
     path: 'records',
     loadComponent: () => import('../records/medical-records.component').then(m => m.MedicalRecordsComponent)
   },

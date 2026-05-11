@@ -72,7 +72,6 @@ class PharmacyServiceExtraTest {
         Prescription prescription = new Prescription();
         prescription.setPatientId(10L);
         prescription.setDoctorId(5L);
-        prescription.setMedicationName("Aspirin");
         prescription.setIssuedDate(LocalDate.now());
         prescription.setItems(new ArrayList<>());
         when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(i -> i.getArgument(0));

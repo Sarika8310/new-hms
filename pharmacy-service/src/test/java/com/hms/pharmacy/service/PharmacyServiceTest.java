@@ -39,7 +39,6 @@ class PharmacyServiceTest {
         prescription = new Prescription();
         prescription.setPatientId(10L);
         prescription.setDoctorId(5L);
-        prescription.setMedicationName("TestMed");
         prescription.setIssuedDate(LocalDate.of(2026, 5, 1));
     }
 

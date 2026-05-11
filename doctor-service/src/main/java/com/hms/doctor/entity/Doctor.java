@@ -1,5 +1,6 @@
 package com.hms.doctor.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.util.ArrayList;
@@ -56,8 +57,11 @@ public class Doctor {
     @Column(name = "user_id")
     private Long userId;
 
-    @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true)
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("doctor")
+    @Column(name = "is_active")
+    private Boolean isActive = true;
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<DoctorSchedule> schedules = new ArrayList<>();
 
     public Doctor() {}
@@ -100,6 +104,8 @@ public class Doctor {
     public void setRating(Double rating) { this.rating = rating; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
+    public Boolean getIsActive() { return isActive; }
+    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public List<DoctorSchedule> getSchedules() { return schedules; }
     public void setSchedules(List<DoctorSchedule> schedules) { this.schedules = schedules; }

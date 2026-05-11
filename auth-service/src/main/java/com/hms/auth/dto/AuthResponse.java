@@ -7,6 +7,7 @@ public class AuthResponse {
     private String role;
     private Long expiresIn;
     private boolean verificationRequired;
+    private boolean otpRequired;
 
     public AuthResponse() {
     }
@@ -17,6 +18,7 @@ public class AuthResponse {
         this.role = role;
         this.expiresIn = expiresIn;
         this.verificationRequired = verificationRequired;
+        this.otpRequired = verificationRequired;
     }
 
     public String getToken() {
@@ -57,5 +59,13 @@ public class AuthResponse {
 
     public void setVerificationRequired(boolean verificationRequired) {
         this.verificationRequired = verificationRequired;
+    }
+
+    public boolean isOtpRequired() {
+        return otpRequired;
+    }
+
+    public void setOtpRequired(boolean otpRequired) {
+        this.otpRequired = otpRequired;
     }
 }

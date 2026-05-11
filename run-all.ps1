@@ -1,6 +1,6 @@
 # HMS Unified Orchestrator
 $env:HMS_JWT_SECRET = 'HMS_SUPER_SECRET_KEY_FOR_JWT_VALIDATION_123'
-$env:MAVEN_OPTS = '-Xmx140m'
+$env:MAVEN_OPTS = '-Xmx128m'
 $mvnw = "$PSScriptRoot\discovery-service\mvnw.cmd"
 
 Clear-Host
@@ -10,7 +10,7 @@ Write-Host "===============================================" -ForegroundColor Cy
 
 # 0. Infrastructure Cleanup
 Write-Host " [STEP 0] Infrastructure Cleanup" -ForegroundColor Yellow
-$hmsPorts = @(8761, 8080, 8081, 8082, 8083, 8094, 8085, 8086, 8087, 8088, 8089, 8090, 8092, 4200, 9000)
+$hmsPorts = @(8761, 8080, 8081, 8082, 8083, 8094, 8085, 8091, 8087, 8088, 8089, 8090, 8092, 4200, 9000)
 foreach ($port in $hmsPorts) {
     $pids = Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess
     foreach ($p in $pids) {
@@ -50,7 +50,7 @@ $services = @(
     @("lab-service", 8087),
     @("medical-records-service", 8085),
     @("notification-service", 8089),
-    @("pharmacy-service", 8086),
+    @("pharmacy-service", 8091),
     @("queue-service", 8092),
     @("reporting-service", 8090)
 )

@@ -17,14 +17,36 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        if (userRepository.count() == 0) {
-            User admin = new User();
-            admin.setUsername("admin");
-            admin.setPassword(encoder.encode("password"));
-            admin.setRole("ADMIN");
-            admin.setIsVerified(true);
-            userRepository.save(admin);
-            System.out.println(">>> SEEDED: Default Admin (admin/password) created.");
-        }
+        // Clear and reseeding for consistency in demo
+        System.out.println(">>> SEEDING: Initializing demo users...");
+        
+        seedUser("admin",      "password", "ADMIN",   "7406752169");
+        seedUser("dr_smith",   "password", "DOCTOR",  "7406752169");
+        seedUser("dr_sarah",   "password", "DOCTOR",  "7406752169");
+        seedUser("jane_doe",   "password", "PATIENT", "7406752169");
+        seedUser("john_smith", "password", "PATIENT", "7406752169");
+        
+        System.out.println(">>> SEEDED: All Demo Users ready with 'password'.");
+    }
+
+    private void seedUser(String username, String password, String role, String phone) {
+        userRepository.findByUsername(username).ifPresentOrElse(
+            user -> {
+                user.setPassword(encoder.encode(password));
+                user.setRole(role);
+                user.setPhone(phone);
+                user.setIsVerified(true);
+                userRepository.save(user);
+            },
+            () -> {
+                User user = new User();
+                user.setUsername(username);
+                user.setPassword(encoder.encode(password));
+                user.setRole(role);
+                user.setPhone(phone);
+                user.setIsVerified(true);
+                userRepository.save(user);
+            }
+        );
     }
 }

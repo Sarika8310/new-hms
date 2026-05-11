@@ -8,6 +8,7 @@ import { AuthService } from '../../core/auth.service';
 import { AutocompleteComponent } from '../../shared/components/autocomplete/autocomplete.component';
 import { DataTableComponent, ColumnConfig } from '../../shared/components/data-table/data-table.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { DoctorProfileService } from '../doctor/doctor-profile.service';
 
 declare var Chart: any;
 
@@ -258,6 +259,7 @@ export class LabComponent implements OnInit, OnDestroy, AfterViewInit {
   placingOrder = false;
   showNewOrder = false;
   pendingCount = 0;
+  currentDoctorId: number | null = null;
   
   trendableTests: { testId: number, testName: string }[] = [];
   activeTrendTestName = '';
@@ -274,7 +276,8 @@ export class LabComponent implements OnInit, OnDestroy, AfterViewInit {
     private fb: FormBuilder,
     private labApi: LabApiService,
     private contextService: PatientContextService,
-    private auth: AuthService
+    private auth: AuthService,
+    private doctorApi: DoctorProfileService
   ) {
     // Add form value change debugging
     this.orderForm.valueChanges.subscribe(value => {
@@ -290,6 +293,17 @@ export class LabComponent implements OnInit, OnDestroy, AfterViewInit {
        const userId = Number(this.auth.getUserId());
        const username = this.auth.getUsername() ?? 'Patient';
        if (userId) this.contextService.setPatient({ id: userId, name: username, role: 'PATIENT' });
+    }
+
+    const userId = this.auth.getUserId();
+    if (userId) {
+      this.doctorApi.getById(Number(userId)).subscribe({
+        next: (profile) => {
+          if (profile && profile.id) {
+            this.currentDoctorId = profile.id;
+          }
+        }
+      });
     }
 
     // Load tests immediately on initialization
@@ -315,8 +329,8 @@ export class LabComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   loadCatalog(): void {
-    this.labApi.getTestsCatalogLocal().subscribe({
-      next: items => this.tests = items
+    this.labApi.getTestsCatalog().subscribe({
+      next: (items: any[]) => this.tests = items
     });
   }
 
@@ -375,7 +389,7 @@ export class LabComponent implements OnInit, OnDestroy, AfterViewInit {
     this.placingOrder = true;
     this.labApi.placeOrder({
       patientId: Number(this.activePatient.id),
-      doctorId: Number(this.auth.getUserId()) || 1,
+      doctorId: this.currentDoctorId || 1,
       testId: Number(this.orderForm.controls.testId.value)
     }).subscribe({
       next: () => {
@@ -478,6 +492,106 @@ export class LabComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   loadArtifact(reportId: number): void {
-     // Trigger PDF logic
+    const report = this.reports.find(r => r.id === reportId);
+    if (!report) return;
+
+    const reportHtml = `
+      <html>
+        <head>
+          <title>Clinical Report - #${report.id}</title>
+          <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
+          <style>
+            body { font-family: 'Inter', sans-serif; padding: 40px; color: #1E293B; background: #F8FAFC; }
+            .report-card { background: white; max-width: 800px; margin: 0 auto; padding: 50px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.1); border-top: 10px solid #6366f1; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #F1F5F9; padding-bottom: 30px; margin-bottom: 40px; }
+            .logo { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; color: #6366f1; }
+            .meta { text-align: right; font-size: 14px; color: #64748B; }
+            .patient-info { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #F1F5F9; padding: 20px; border-radius: 12px; margin-bottom: 40px; }
+            .info-item label { display: block; font-size: 11px; text-transform: uppercase; font-weight: 800; color: #64748B; margin-bottom: 4px; }
+            .info-item span { font-weight: 700; font-size: 16px; }
+            .results-table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+            .results-table th { text-align: left; padding: 12px; border-bottom: 2px solid #E2E8F0; color: #64748B; font-size: 12px; text-transform: uppercase; }
+            .results-table td { padding: 15px 12px; border-bottom: 1px solid #F1F5F9; font-weight: 600; }
+            .val-text { font-size: 18px; font-weight: 800; color: #1E293B; }
+            .val-text.critical { color: #EF4444; }
+            .status-badge { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 800; background: #DCFCE7; color: #15803D; }
+            .footer { border-top: 2px solid #F1F5F9; padding-top: 30px; font-size: 12px; color: #64748B; text-align: center; }
+            @media print { body { background: white; padding: 0; } .report-card { box-shadow: none; border: none; } .no-print { display: none; } }
+            .print-btn { background: #6366f1; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; margin-bottom: 20px; }
+          </style>
+        </head>
+        <body>
+          <div style="max-width: 800px; margin: 0 auto; text-align: right;" class="no-print">
+            <button class="print-btn" onclick="window.print()">Print Report</button>
+          </div>
+          <div class="report-card">
+            <div class="header">
+              <div class="logo">HMS CLINICAL LABS</div>
+              <div class="meta">
+                <div>Report ID: #LAB-${report.id}</div>
+                <div>Generated: ${new Date().toLocaleString()}</div>
+              </div>
+            </div>
+            
+            <div class="patient-info">
+              <div class="info-item">
+                <label>Patient Name</label>
+                <span>${this.activePatient?.name || 'N/A'}</span>
+              </div>
+              <div class="info-item">
+                <label>MRN Number</label>
+                <span>MRN-00${this.activePatient?.id || '0'}</span>
+              </div>
+              <div class="info-item">
+                <label>Clinician</label>
+                <span>${report.verifiedBy || 'Dr. Smith'}</span>
+              </div>
+              <div class="info-item">
+                <label>Collection Date</label>
+                <span>${report.reportDate}</span>
+              </div>
+            </div>
+            
+            <h3>Laboratory Investigation Findings</h3>
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>Investigation</th>
+                  <th>Result</th>
+                  <th>Reference Range</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Lab Test #${report.testId}</td>
+                  <td class="val-text ${report.isCritical ? 'critical' : ''}">
+                    ${report.numericResult ? report.numericResult + ' ' + (report.unit || '') : report.result}
+                  </td>
+                  <td>${report.referenceRange || 'Standard Range'}</td>
+                  <td><span class="status-badge">VERIFIED</span></td>
+                </tr>
+              </tbody>
+            </table>
+            
+            <div style="margin-bottom: 40px;">
+              <label style="font-size: 11px; text-transform: uppercase; font-weight: 800; color: #64748B;">Clinical Impression</label>
+              <p style="font-weight: 500; line-height: 1.6;">Investigation findings are documented above. Clinical correlation with physical symptoms is advised. ${report.isCritical ? 'CRITICAL ALERT: Results require immediate clinical attention.' : 'Results are within expected therapeutic parameters.'}</p>
+            </div>
+            
+            <div class="footer">
+              <p>This is a digitally verified clinical document authorized by HMS Central Laboratories.</p>
+              <p>&copy; 2026 Healthcare Management System. All Rights Reserved.</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `;
+    
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(reportHtml);
+      win.document.close();
+    }
   }
 }

@@ -24,8 +24,8 @@ public class NotificationItem {
     @Column(name = "type")
     private String type;
 
-    @Column(name = "`read`")
-    private boolean read;
+    @Column(name = "is_read")
+    private boolean isRead;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -69,8 +69,8 @@ public class NotificationItem {
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }
 
-    public boolean isRead() { return read; }
-    public void setRead(boolean read) { this.read = read; }
+    public boolean isRead() { return isRead; }
+    public void setRead(boolean isRead) { this.isRead = isRead; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

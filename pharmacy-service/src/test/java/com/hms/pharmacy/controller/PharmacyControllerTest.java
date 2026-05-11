@@ -68,7 +68,6 @@ class PharmacyControllerTest {
         prescription.setId(1L);
         prescription.setPatientId(10L);
         prescription.setDoctorId(5L);
-        prescription.setMedicationName("Aspirin");
         prescription.setIssuedDate(java.time.LocalDate.now());
         
         when(pharmacyService.issuePrescription(any())).thenReturn(prescription);

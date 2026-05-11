@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface DashboardSummary {
@@ -15,23 +16,38 @@ export class ReportingApiService {
   constructor(private http: HttpClient) {}
 
   getSummary(): Observable<DashboardSummary> {
-    return this.http.get<DashboardSummary>(`${environment.apiBaseUrl}/reporting/dashboard/summary`);
+    return this.http.get<DashboardSummary>(`${environment.apiBaseUrl}/reporting/dashboard/summary`).pipe(
+      catchError(() => of({
+        totalPatients: 0,
+        todayAppointments: 0,
+        activeDoctors: 0,
+        todayRevenue: 0
+      }))
+    );
   }
 
   getDepartmentLoad(): Observable<Record<string, number>> {
-    return this.http.get<Record<string, number>>(`${environment.apiBaseUrl}/reporting/departments/load`);
+    return this.http.get<Record<string, number>>(`${environment.apiBaseUrl}/reporting/departments/load`).pipe(
+      catchError(() => of({}))
+    );
   }
 
   getAppointmentsVolume(range = '30d'): Observable<Record<string, unknown>> {
-    return this.http.get<Record<string, unknown>>(`${environment.apiBaseUrl}/reporting/appointments/volume?range=${range}`);
+    return this.http.get<Record<string, unknown>>(`${environment.apiBaseUrl}/reporting/appointments/volume?range=${range}`).pipe(
+      catchError(() => of({}))
+    );
   }
 
   getRevenue(groupBy = 'department'): Observable<Record<string, unknown>> {
-    return this.http.get<Record<string, unknown>>(`${environment.apiBaseUrl}/reporting/revenue?groupBy=${groupBy}`);
+    return this.http.get<Record<string, unknown>>(`${environment.apiBaseUrl}/reporting/revenue?groupBy=${groupBy}`).pipe(
+      catchError(() => of({}))
+    );
   }
 
   getDoctorsPerformance(): Observable<Array<Record<string, unknown>>> {
-    return this.http.get<Array<Record<string, unknown>>>(`${environment.apiBaseUrl}/reporting/doctors/performance`);
+    return this.http.get<Array<Record<string, unknown>>>(`${environment.apiBaseUrl}/reporting/doctors/performance`).pipe(
+      catchError(() => of([]))
+    );
   }
 
   downloadPrescriptionPdf(id: number): Observable<Blob> {

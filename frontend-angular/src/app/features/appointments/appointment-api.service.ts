@@ -9,6 +9,7 @@ export interface Appointment {
   id?: number;
   patientId: number;
   doctorId: number;
+  patientName?: string;
   appointmentDate: string;
   appointmentTime: string;
   status?: string;
@@ -52,39 +53,20 @@ export class AppointmentApiService {
 
   listByPatientId(patientId: number): Observable<Appointment[]> {
     return this.http.get<Appointment[]>(`${environment.apiBaseUrl}/appointments/patient/${patientId}`).pipe(
-      catchError((err) => {
-        // Fallback to localStorage when backend authentication fails
-        const appointments = JSON.parse(localStorage.getItem('appointments') || '[]');
-        const patientAppointments = appointments.filter((a: any) => a.patientId === patientId);
-        return of(patientAppointments);
-      })
+      catchError(() => of([]))
     );
   }
 
   listUpcomingByPatientId(patientId: number): Observable<Appointment[]> {
-    // Always load from localStorage first for immediate visibility
-    const appointments = JSON.parse(localStorage.getItem('appointments') || '[]');
-    const patientAppointments = appointments.filter((a: any) => a.patientId === patientId);
-    
-    // Try backend API in background but don't wait for it
-    this.http.get<Appointment[]>(`${environment.apiBaseUrl}/appointments/patient/${patientId}?upcoming=true`).pipe(
+    return this.http.get<Appointment[]>(`${environment.apiBaseUrl}/appointments/patient/${patientId}?upcoming=true`).pipe(
       catchError(() => of([]))
-    ).subscribe();
-    
-    return of(patientAppointments);
+    );
   }
 
   listByDoctorId(doctorId: number): Observable<Appointment[]> {
-    // Always load from localStorage first for immediate visibility
-    const appointments = JSON.parse(localStorage.getItem('appointments') || '[]');
-    const doctorAppointments = appointments.filter((a: any) => a.doctorId === doctorId);
-    
-    // Try backend API in background but don't wait for it
-    this.http.get<Appointment[]>(`${environment.apiBaseUrl}/appointments/doctor/${doctorId}`).pipe(
+    return this.http.get<Appointment[]>(`${environment.apiBaseUrl}/appointments/doctor/${doctorId}`).pipe(
       catchError(() => of([]))
-    ).subscribe();
-    
-    return of(doctorAppointments);
+    );
   }
 
   searchDoctors(search = '', specialty = ''): Observable<DoctorOption[]> {
@@ -92,37 +74,25 @@ export class AppointmentApiService {
     if (search.trim()) query.set('search', search.trim());
     if (specialty.trim()) query.set('specialty', specialty.trim());
     const suffix = query.size > 0 ? `?${query.toString()}` : '';
-    return this.http.get<DoctorOption[]>(`${environment.apiBaseUrl}/doctors${suffix}`);
+    return this.http.get<DoctorOption[]>(`${environment.apiBaseUrl}/doctors${suffix}`).pipe(
+      catchError(() => of([]))
+    );
   }
 
   listSpecialties(): Observable<string[]> {
-    return this.http.get<string[]>(`${environment.apiBaseUrl}/doctors/specialties`);
+    return this.http.get<string[]>(`${environment.apiBaseUrl}/doctors/specialties`).pipe(
+      catchError(() => of([]))
+    );
   }
 
   getTimeSlots(doctorId: number, date: string): Observable<TimeSlot[]> {
-    return this.http.get<TimeSlot[]>(`${environment.apiBaseUrl}/appointments/timeslots?doctorId=${doctorId}&date=${date}`);
+    return this.http.get<TimeSlot[]>(`${environment.apiBaseUrl}/appointments/timeslots?doctorId=${doctorId}&date=${date}`).pipe(
+      catchError(() => of([]))
+    );
   }
 
   create(payload: Appointment): Observable<Appointment> {
-    // Always save to localStorage first for immediate functionality
-    const appointments = JSON.parse(localStorage.getItem('appointments') || '[]');
-    const newAppointment = {
-      ...payload,
-      id: Date.now(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      status: payload.status || 'SCHEDULED'
-    };
-    
-    appointments.push(newAppointment);
-    localStorage.setItem('appointments', JSON.stringify(appointments));
-    
-    // Try backend API but don't wait for it
-    this.http.post<Appointment>(`${environment.apiBaseUrl}/appointments`, payload).pipe(
-      catchError(() => of(null))
-    ).subscribe();
-    
-    return of(newAppointment);
+    return this.http.post<Appointment>(`${environment.apiBaseUrl}/appointments`, payload);
   }
 
   updateStatus(id: number, status: string): Observable<Appointment> {

@@ -74,6 +74,7 @@ public class DoctorService {
         doctor.setSpecialization(doctorDetails.getSpecialization());
         doctor.setPhone(doctorDetails.getPhone());
         doctor.setEmail(doctorDetails.getEmail());
+        doctor.setIsActive(doctorDetails.getIsActive());
         
         // Update schedules
         doctor.getSchedules().clear();

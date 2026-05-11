@@ -10,6 +10,7 @@ import { BillingApiService, RazorpayOrder } from '../billing/billing-api.service
 import { ToastService } from '../../core/toast.service';
 import { ReportingApiService } from '../analytics/reporting-api.service';
 import { PatientProfileService } from '../patient/patient-profile.service';
+import { DoctorProfileService } from '../doctor/doctor-profile.service';
 
 declare var Razorpay: any;
 
@@ -74,20 +75,25 @@ declare var Razorpay: any;
             <div class="timeline-container custom-scroll">
                <div class="time-slot-row" *ngFor="let hour of ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']">
                   <div class="hour-label">{{ hour }}</div>
-                  <div class="slot-content">
-                     <ng-container *ngFor="let apt of appointments">
-                        <div class="timeline-apt-card" 
-                           *ngIf="apt.appointmentTime.startsWith(hour.slice(0, 2))"
-                           [class.active]="activeAppointmentId === apt.id"
-                           (click)="activeAppointmentId = apt.id">
-                           <div class="apt-brief">
-                              <strong>{{ apt.patientName || 'Patient #' + apt.patientId }}</strong>
-                              <span class="status-tag" [attr.data-status]="apt.status">{{ apt.status }}</span>
-                           </div>
-                           <div class="apt-time-label">{{ apt.appointmentTime.slice(0,5) }}</div>
-                        </div>
-                     </ng-container>
-                  </div>
+                   <div class="slot-content">
+                      <ng-container *ngFor="let apt of appointments">
+                         <div class="timeline-apt-card" 
+                            *ngIf="apt.appointmentTime.startsWith(hour.slice(0, 2))"
+                            [class.active]="activeAppointmentId === apt.id"
+                            (click)="activeAppointmentId = apt.id">
+                            <div class="apt-brief">
+                               <strong>{{ apt.patientName || 'Patient #' + apt.patientId }}</strong>
+                               <div class="apt-quick-actions">
+                                 <button class="focus-btn" (click)="$event.stopPropagation(); setFocus(apt)" title="Set as Focus Patient">
+                                   <i class="ph ph-user-focus"></i>
+                                 </button>
+                                 <span class="status-tag" [attr.data-status]="apt.status">{{ apt.status }}</span>
+                               </div>
+                            </div>
+                            <div class="apt-time-label">{{ apt.appointmentTime.slice(0,5) }}</div>
+                         </div>
+                      </ng-container>
+                   </div>
                </div>
             </div>
           </ng-container>
@@ -207,15 +213,15 @@ declare var Razorpay: any;
                   <i class="ph ph-browsers"></i>
                   <span>Patient EMR</span>
                 </button>
-                <button class="workflow-tile">
+                <button class="workflow-tile" (click)="router.navigate(['/doctor/pharmacy'])">
                   <i class="ph ph-prescription"></i>
                   <span>E-Prescribe</span>
                 </button>
-                <button class="workflow-tile">
+                <button class="workflow-tile" (click)="router.navigate(['/doctor/lab'])">
                   <i class="ph ph-test-tube"></i>
                   <span>Order Labs</span>
                 </button>
-                <button class="workflow-tile success">
+                <button class="workflow-tile success" (click)="completeAppointment(selectedForAction.id!)">
                   <i class="ph ph-check-fat"></i>
                   <span>Complete</span>
                 </button>
@@ -344,6 +350,11 @@ declare var Razorpay: any;
     
     .wait-indicator { display: flex; align-items: center; gap: 0.5rem; color: #6366f1; font-size: 0.8rem; margin-right: 1.5rem; }
     .wait-indicator strong { color: #1E293B; }
+
+    .apt-quick-actions { display: flex; align-items: center; gap: 0.5rem; }
+    .focus-btn { background: transparent; border: none; color: #64748B; cursor: pointer; font-size: 1.1rem; display: flex; align-items: center; transition: 0.2s; }
+    .focus-btn:hover { color: #6366f1; transform: scale(1.1); }
+    .timeline-apt-card.active .focus-btn { color: #6366f1; }
   `]
 })
 export class AppointmentDashboardComponent implements OnInit, OnDestroy {
@@ -370,6 +381,7 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
   lastCreatedAptId: number | null = null;
   loading = false;
   errorMessage = '';
+  currentDoctorId: number | null = null;
 
   private sub = new Subscription();
   private searchTimer: any | null = null;
@@ -392,7 +404,8 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     private reportingApi: ReportingApiService,
     private router: Router,
-    private patientProfileService: PatientProfileService
+    private patientProfileService: PatientProfileService,
+    private doctorProfileService: DoctorProfileService
   ) { }
 
   ngOnInit(): void {
@@ -425,6 +438,21 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
       }
       this.loadSpecialties();
       this.searchDoctors();
+    } else if (this.role === 'DOCTOR') {
+      const userId = Number(this.auth.getUserId());
+      if (userId) {
+        this.doctorProfileService.getById(userId).subscribe({
+          next: (profile) => {
+            if (profile && profile.id) {
+              this.currentDoctorId = profile.id;
+            }
+            this.refresh();
+          },
+          error: () => this.refresh()
+        });
+      } else {
+        this.refresh();
+      }
     } else {
       this.refresh();
     }
@@ -443,6 +471,18 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.loading = false;
           this.errorMessage = 'Failed to load upcoming appointments.';
+        }
+      });
+    } else if (this.role === 'DOCTOR' && this.currentDoctorId) {
+      this.appointmentApi.listByDoctorId(this.currentDoctorId).subscribe({
+        next: items => {
+          this.appointments = items;
+          if (items.length > 0 && !this.activeAppointmentId) this.activeAppointmentId = items[0].id || null;
+          this.loading = false;
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorMessage = 'Failed to load doctor clinical agenda.';
         }
       });
     } else {
@@ -566,6 +606,28 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  completeAppointment(id: number): void {
+    if (confirm('Mark this consultation as COMPLETED?')) {
+      this.appointmentApi.updateStatus(id, 'COMPLETED').subscribe({
+        next: () => {
+          this.toast.success('Success', 'Consultation finalized and closed.');
+          this.refresh();
+        },
+        error: () => this.toast.error('Error', 'Failed to finalize consultation.')
+      });
+    }
+  }
+
+  updateStatus(id: number, status: string): void {
+    this.appointmentApi.updateStatus(id, status).subscribe({
+      next: () => {
+        this.toast.success('Status Updated', `Appointment moved to ${status}`);
+        this.refresh();
+      },
+      error: () => this.toast.error('Error', 'Failed to update appointment status.')
+    });
+  }
+
   addToCalendar(): void {
     const calendarContent = [
       'BEGIN:VCALENDAR',
@@ -605,9 +667,15 @@ export class AppointmentDashboardComponent implements OnInit, OnDestroy {
 
   resetFlow() { this.bookingView = 'SELECT'; this.selectedDoctor = null; }
   
+  setFocus(apt: Appointment): void {
+    const name = apt.patientName || `Patient #${apt.patientId}`;
+    this.context.setPatient({ id: apt.patientId, name, role: 'PATIENT' });
+    this.toast.info('Context Set', `Focus shifted to ${name}`);
+  }
+
   beginSession(apt: Appointment): void {
-    this.context.setPatient({ id: apt.patientId, name: `Patient #${apt.patientId}`, role: 'PATIENT' });
-    this.router.navigate(['/records']);
+    this.setFocus(apt);
+    this.router.navigate(['/doctor/records']);
   }
 
   private loadSpecialties() { this.appointmentApi.listSpecialties().subscribe(s => this.specialties = s); }

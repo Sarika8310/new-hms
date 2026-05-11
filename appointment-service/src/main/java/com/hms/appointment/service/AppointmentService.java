@@ -181,9 +181,10 @@ public class AppointmentService {
     }
 
     public List<Appointment> getUpcomingByPatientId(Long patientId) {
-        return appointmentRepository.findByPatientIdAndAppointmentDateGreaterThanEqualOrderByAppointmentDateAscAppointmentTimeAsc(
+        return appointmentRepository.findByPatientIdAndAppointmentDateGreaterThanEqualAndStatusInOrderByAppointmentDateAscAppointmentTimeAsc(
             patientId,
-            LocalDate.now()
+            LocalDate.now(),
+            List.of("BOOKED", "CHECKED_IN", "IN_PROGRESS")
         );
     }
 

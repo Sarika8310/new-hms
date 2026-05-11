@@ -32,11 +32,19 @@ export class DoctorProfileService {
     return this.http.get<DoctorProfile>(`${environment.apiBaseUrl}/doctors/${doctorId}`);
   }
 
+  getByUserId(userId: number): Observable<DoctorProfile> {
+    return this.http.get<DoctorProfile>(`${environment.apiBaseUrl}/doctors/user/${userId}`);
+  }
+
   update(doctorId: number, profile: DoctorProfile): Observable<DoctorProfile> {
     return this.http.put<DoctorProfile>(`${environment.apiBaseUrl}/doctors/${doctorId}`, profile);
   }
 
   getSpecialties(): Observable<string[]> {
     return this.http.get<string[]>(`${environment.apiBaseUrl}/doctors/specialties`);
+  }
+
+  getAll(): Observable<DoctorProfile[]> {
+    return this.http.get<DoctorProfile[]>(`${environment.apiBaseUrl}/doctors`);
   }
 }

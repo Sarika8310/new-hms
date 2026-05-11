@@ -26,8 +26,9 @@ yarn-error.log*
 .env
 .env.*
 
-# Coverage (removed for repo push)
-# **/coverage/
+# Coverage
+**/coverage/
+*.json
 /.metadata/
 
 # Database

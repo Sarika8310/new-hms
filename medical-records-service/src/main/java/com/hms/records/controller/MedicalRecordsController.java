@@ -28,7 +28,7 @@ public class MedicalRecordsController {
     }
 
     @GetMapping("/patient/{patientId}/visits")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR') or hasRole('PATIENT')")
     public List<VisitNote> getVisitsByPatient(@PathVariable Long patientId) {
         return medicalRecordsService.getVisitsByPatient(patientId);
     }
@@ -40,7 +40,7 @@ public class MedicalRecordsController {
     }
 
     @GetMapping("/patient/{patientId}/vitals")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR') or hasRole('PATIENT')")
     public List<VitalRecord> getVitalsByPatient(@PathVariable Long patientId) {
         return medicalRecordsService.getVitalsByPatient(patientId);
     }
@@ -58,7 +58,7 @@ public class MedicalRecordsController {
     }
 
     @GetMapping("/patient/{patientId}/allergies")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR') or hasRole('PATIENT')")
     public List<AllergyRecord> getAllergiesByPatient(@PathVariable Long patientId) {
         return medicalRecordsService.getAllergiesByPatient(patientId);
     }
@@ -70,7 +70,7 @@ public class MedicalRecordsController {
     }
 
     @GetMapping("/patient/{patientId}/problems")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('DOCTOR') or hasRole('PATIENT')")
     public List<ProblemRecord> getProblemsByPatient(@PathVariable Long patientId) {
         return medicalRecordsService.getProblemsByPatient(patientId);
     }
@@ -98,17 +98,30 @@ public class MedicalRecordsController {
         Document document = new Document(pdf);
 
         document.add(new Paragraph("CITY CARE HOSPITAL - VISIT SUMMARY").setBold().setFontSize(18));
-        document.add(new Paragraph("Date: " + visit.getVisitDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy"))));
+        document.add(new Paragraph("Date: " + (visit.getVisitDate() != null ? visit.getVisitDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) : "N/A")));
         document.add(new Paragraph("Patient ID: MRN-" + visit.getPatientId()));
-        document.add(new Paragraph("\nCHIEF COMPLAINT:").setBold());
-        document.add(new Paragraph(visit.getChiefComplaint()));
         
-        document.add(new Paragraph("\nCLINICAL NOTES:").setBold());
-        document.add(new Paragraph(visit.getNotes()));
+        if (visit.getChiefComplaint() != null && !visit.getChiefComplaint().isEmpty()) {
+            document.add(new Paragraph("\nCHIEF COMPLAINT:").setBold());
+            document.add(new Paragraph(visit.getChiefComplaint()));
+        }
+
+        if (visit.getSubjective() != null || visit.getObjective() != null || 
+            visit.getAssessment() != null || visit.getPlan() != null) {
+            
+            document.add(new Paragraph("\nCLINICAL NOTES (SOAP):").setBold());
+            if (visit.getSubjective() != null) document.add(new Paragraph("Subjective: " + visit.getSubjective()));
+            if (visit.getObjective() != null) document.add(new Paragraph("Objective: " + visit.getObjective()));
+            if (visit.getAssessment() != null) document.add(new Paragraph("Assessment: " + visit.getAssessment()));
+            if (visit.getPlan() != null) document.add(new Paragraph("Plan: " + visit.getPlan()));
+        } else if (visit.getNotes() != null) {
+            document.add(new Paragraph("\nCLINICAL NOTES:").setBold());
+            document.add(new Paragraph(visit.getNotes()));
+        }
 
         if (visit.getDiagnosisCode() != null) {
             document.add(new Paragraph("\nDIAGNOSIS (ICD-10):").setBold());
-            document.add(new Paragraph(visit.getDiagnosisCode() + " - " + visit.getDiagnosisDescription()));
+            document.add(new Paragraph(visit.getDiagnosisCode() + (visit.getDiagnosisDescription() != null ? " - " + visit.getDiagnosisDescription() : "")));
         }
 
         document.close();

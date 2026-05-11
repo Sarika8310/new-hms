@@ -1,0 +1,114 @@
+services:
+  discovery-service:
+    build:
+      context: ./discovery-service
+      dockerfile: ../Dockerfile.java
+    ports:
+      - "8761:8761"
+    networks:
+      - hms-network
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: ../Dockerfile.java
+    ports:
+      - "8082:8082"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/auth_db?useSSL=false
+      - HMS_JWT_SECRET=myDefaultSecretKeyForHMS2024!@#$%^&*()
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: ../Dockerfile.java
+    ports:
+      - "8080:8080"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - HMS_JWT_SECRET=myDefaultSecretKeyForHMS2024!@#$%^&*()
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+      - auth-service
+
+  patient-service:
+    build:
+      context: ./patient-service
+      dockerfile: ../Dockerfile.java
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/patient_db?useSSL=false
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+  doctor-service:
+    build:
+      context: ./doctor-service
+      dockerfile: ../Dockerfile.java
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/doctor_db?useSSL=false
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+  appointment-service:
+    build:
+      context: ./appointment-service
+      dockerfile: ../Dockerfile.java
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/appointment_db?useSSL=false
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+  pharmacy-service:
+    build:
+      context: ./pharmacy-service
+      dockerfile: ../Dockerfile.java
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/pharmacy_db?useSSL=false
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+  lab-service:
+    build:
+      context: ./lab-service
+      dockerfile: ../Dockerfile.java
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/lab_db?useSSL=false
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+  reporting-service:
+    build:
+      context: ./reporting-service
+      dockerfile: ../Dockerfile.java
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    networks:
+      - hms-network
+    depends_on:
+      - discovery-service
+
+networks:
+  hms-network:
+    driver: bridge

@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface LabReportRepository extends JpaRepository<LabReport, Long> {
     List<LabReport> findByPatientId(Long patientId);
-    // ✅ NEW
     List<LabReport> findByDoctorId(Long doctorId);
+    List<LabReport> findByLabOrderId(Long labOrderId);
     List<LabReport> findByPatientIdAndTestIdOrderByReportDateAsc(Long patientId, Long testId);
 }

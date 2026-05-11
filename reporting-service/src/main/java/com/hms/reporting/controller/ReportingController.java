@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -39,6 +40,30 @@ public class ReportingController {
     @GetMapping("/dashboard/summary")
     public Map<String, Object> dashboardSummary() {
         return reportingService.dashboardSummary();
+    }
+
+    @GetMapping("/doctors/performance")
+    public List<Map<String, Object>> doctorPerformance() {
+        return reportingService.doctorPerformance();
+    }
+
+    @GetMapping("/departments/load")
+    public Map<String, Object> departmentLoad() {
+        return reportingService.departmentLoad();
+    }
+
+    @GetMapping("/appointments/volume")
+    public Map<String, Object> appointmentVolume(@RequestParam(defaultValue = "7d") String range) {
+        return reportingService.appointmentVolume(range);
+    }
+
+    @GetMapping("/revenue")
+    public Map<String, Object> revenue(
+        @RequestParam(required = false) String from,
+        @RequestParam(required = false) String to,
+        @RequestParam(defaultValue = "day") String groupBy
+    ) {
+        return reportingService.revenue(from, to, groupBy);
     }
 
     @GetMapping("/export")

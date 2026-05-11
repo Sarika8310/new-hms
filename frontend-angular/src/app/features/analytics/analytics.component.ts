@@ -2,7 +2,8 @@ import { Component, OnInit, AfterViewInit, ViewChild, ElementRef } from '@angula
 import { CommonModule } from '@angular/common';
 import { ReportingApiService, DashboardSummary } from './reporting-api.service';
 
-declare var Chart: any;
+import { Chart, registerables } from 'chart.js';
+Chart.register(...registerables);
 
 @Component({
   selector: 'app-analytics',
@@ -30,7 +31,6 @@ declare var Chart: any;
           <div class="kpi-data">
             <label>Total Patients</label>
             <strong>{{ summary.totalPatients | number }}</strong>
-            <span class="trend up"><i class="ph ph-trend-up"></i> 4.2%</span>
           </div>
         </div>
         <div class="kpi-card">
@@ -50,11 +50,10 @@ declare var Chart: any;
           </div>
         </div>
         <div class="kpi-card revenue">
-          <div class="kpi-icon revenue"><i class="ph ph-currency-dollar"></i></div>
+          <div class="kpi-icon revenue"><i class="ph ph-currency-circle-dollar"></i></div>
           <div class="kpi-data">
             <label>Daily Revenue</label>
             <strong>₹{{ summary.todayRevenue | number }}</strong>
-            <span class="trend up"><i class="ph ph-trend-up"></i> 12%</span>
           </div>
         </div>
       </div>
@@ -96,26 +95,6 @@ declare var Chart: any;
             </section>
           </div>
 
-          <section class="card pane mt-8">
-            <div class="pane-header">
-               <h3>Clinic Outcomes & Trends</h3>
-               <p class="pane-subtitle">Aggregated clinical performance indicators.</p>
-            </div>
-            <div class="trends-stats">
-               <div class="trend-box">
-                  <span class="t-val">3.2m</span>
-                  <label>Wait Time (Avg)</label>
-               </div>
-               <div class="trend-box">
-                  <span class="t-val">98%</span>
-                  <label>Patient Satisfaction</label>
-               </div>
-               <div class="trend-box">
-                  <span class="t-val">1.4h</span>
-                  <label>Discharge Speed</label>
-               </div>
-            </div>
-          </section>
         </main>
 
         <!-- Sidebar: Performance -->

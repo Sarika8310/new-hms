@@ -122,24 +122,12 @@ export class AuthService {
     return atob(base64);
   }
 
-  private createMockToken(user: any): string {
-    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const payload = btoa(JSON.stringify({
-      sub: user.username,
-      role: user.role,
-      userId: user.id,
-      exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour expiry
-      iat: Math.floor(Date.now() / 1000)
-    }));
-    const signature = btoa('mock-signature');
-    return `${header}.${payload}.${signature}`;
-  }
-
   logout(): void {
     localStorage.removeItem(this.tokenKey);
     sessionStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.refreshTokenKey);
     sessionStorage.removeItem(this.refreshTokenKey);
+    sessionStorage.removeItem('hms_active_patient');
   }
 
   isAuthenticated(): boolean {
@@ -152,5 +140,9 @@ export class AuthService {
 
   adminVerifyUser(userId: number): Observable<any> {
     return this.http.post(`${environment.apiBaseUrl}/auth/admin/verify/${userId}`, {});
+  }
+
+  forgotPassword(phone: string): Observable<any> {
+    return this.http.post(`${environment.apiBaseUrl}/auth/forgot-password`, { phone });
   }
 }

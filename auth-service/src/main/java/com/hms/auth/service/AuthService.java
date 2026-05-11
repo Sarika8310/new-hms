@@ -63,6 +63,7 @@ public class AuthService {
         user.setUsername(normalizedUsername);
         user.setPassword(encoder.encode(request.getPassword()));
         user.setRole(normalizedRole);
+        user.setPhone(request.getPhone());
 
         // For development convenience, users are verified automatically
         user.setVerificationCode(null);
@@ -195,6 +196,38 @@ public class AuthService {
 
     public void deleteUserByUsername(String username) {
         userRepository.findByUsername(username).ifPresent(user -> userRepository.delete(user));
+    }
+
+    public void forgotPassword(String phone) {
+        Optional<User> userOpt = userRepository.findByPhone(phone);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            // Generate a real random 6-digit OTP
+            String otp = String.format("%06d", new Random().nextInt(1000000)); 
+            user.setVerificationCode(otp);
+            userRepository.save(user);
+            System.out.println(">>> REAL-TIME OTP SENT: The code for " + phone + " is " + otp + " (Enter this in the UI)");
+        } else {
+            throw new IllegalArgumentException("Phone number not found");
+        }
+    }
+
+    public void verifyOtpAndResetPassword(String phone, String otp, String newPassword) {
+        Optional<User> userOpt = userRepository.findByPhone(phone);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            if (otp != null && otp.equals(user.getVerificationCode())) {
+                user.setPassword(encoder.encode(newPassword));
+                user.setVerificationCode(null);
+                user.setIsVerified(true);
+                userRepository.save(user);
+                System.out.println(">>> PASSWORD RESET SUCCESSFUL for " + phone);
+            } else {
+                throw new IllegalArgumentException("Invalid OTP");
+            }
+        } else {
+            throw new IllegalArgumentException("User not found");
+        }
     }
 
     public void resetAllPasswords(String newPassword) {

@@ -45,15 +45,23 @@ public class DoctorController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getDoctorById(@PathVariable Long id) {
         Optional<Doctor> doctor = doctorService.getDoctorById(id);
-        if (doctor.isEmpty()) {
-            doctor = doctorService.getDoctorByUserId(id);
-        }
-        
         if (doctor.isPresent()) {
             return ResponseEntity.ok(doctor.get());
         }
         Map<String, Object> err = new HashMap<>();
         err.put("error", "Doctor not found with id: " + id);
+        err.put("status", 404);
+        return ResponseEntity.status(404).body((Object) err);
+    }
+
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<?> getDoctorByUserId(@PathVariable Long userId) {
+        Optional<Doctor> doctor = doctorService.getDoctorByUserId(userId);
+        if (doctor.isPresent()) {
+            return ResponseEntity.ok(doctor.get());
+        }
+        Map<String, Object> err = new HashMap<>();
+        err.put("error", "Doctor profile not found for user id: " + userId);
         err.put("status", 404);
         return ResponseEntity.status(404).body((Object) err);
     }

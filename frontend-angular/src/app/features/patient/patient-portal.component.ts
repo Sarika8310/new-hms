@@ -9,6 +9,7 @@ import { PharmacyApiService, Prescription } from '../pharmacy/pharmacy-api.servi
 import { LabApiService, LabReport } from '../lab/lab-api.service';
 import { MedicalRecordsApiService, VisitNote } from '../medical-records/medical-records-api.service';
 import { PatientProfileService } from './patient-profile.service';
+import { ToastService } from '../../core/toast.service';
 import { catchError, of } from 'rxjs';
 
 @Component({
@@ -32,7 +33,7 @@ import { catchError, of } from 'rxjs';
           <p class="page-subtitle">Your personalized clinical hub. Track your appointments, meds, and labs.</p>
         </div>
         <div class="header-right">
-          <button class="ph-btn" routerLink="/patient/appointments"><i class="ph ph-plus-circle"></i> Book Appointment</button>
+          <!-- Removed Book Appointment button per request -->
         </div>
       </header>
 
@@ -42,7 +43,7 @@ import { catchError, of } from 'rxjs';
           
           <!-- Key Metrics -->
           <div class="metrics-row">
-            <div class="metric-card">
+            <div class="metric-card no-click">
               <div class="metric-icon blue"><i class="ph ph-calendar"></i></div>
               <div class="metric-data">
                 <span class="metric-label">Next Visit</span>
@@ -50,7 +51,7 @@ import { catchError, of } from 'rxjs';
                 <span class="metric-meta">{{ appointments[0]?.appointmentTime || '--' }}</span>
               </div>
             </div>
-            <div class="metric-card">
+            <div class="metric-card clickable" routerLink="/patient/records">
               <div class="metric-icon teal"><i class="ph ph-test-tube"></i></div>
               <div class="metric-data">
                 <span class="metric-label">Active Labs</span>
@@ -58,7 +59,7 @@ import { catchError, of } from 'rxjs';
                 <span class="metric-meta">Pending Review</span>
               </div>
             </div>
-            <div class="metric-card">
+            <div class="metric-card clickable" routerLink="/patient/records">
               <div class="metric-icon amber"><i class="ph ph-pill"></i></div>
               <div class="metric-data">
                 <span class="metric-label">Active Meds</span>
@@ -75,16 +76,16 @@ import { catchError, of } from 'rxjs';
               <span class="badge neutral">Today's Schedule</span>
             </div>
             <div class="timeline-body">
-              <div class="empty-state sm" *ngIf="prescriptions.length === 0">No active medications scheduled.</div>
-              <div class="timeline-list" *ngIf="prescriptions.length > 0">
-                <div class="timeline-item" *ngFor="let p of prescriptions | slice:0:4">
+              <div class="empty-state sm" *ngIf="activeMedications.length === 0">No active medications scheduled.</div>
+              <div class="timeline-list" *ngIf="activeMedications.length > 0">
+                <div class="timeline-item" *ngFor="let m of activeMedications | slice:0:4">
                   <div class="tm-marker"></div>
                   <div class="tm-content">
                     <div class="tm-header">
-                      <strong>{{ p.medicationName }}</strong>
-                      <span class="tm-time">{{ p.frequency }}</span>
+                      <strong>{{ m.medicationName }}</strong>
+                      <span class="tm-time">{{ m.frequency }}</span>
                     </div>
-                    <div class="tm-sub">{{ p.dose }} · {{ p.instructions }}</div>
+                    <div class="tm-sub">{{ m.dose }} · {{ m.instructions || 'Follow physician guidance' }}</div>
                   </div>
                 </div>
               </div>
@@ -110,11 +111,10 @@ import { catchError, of } from 'rxjs';
               </div>
               <div class="visit-summary">
                 <strong>Progress Note Abstract:</strong>
-                <p>{{ recentVisit.assessment || 'Patient stable. No new issues reported during the last consultation.' | slice:0:180 }}...</p>
+                <p>{{ recentVisit.assessment || 'No assessment recorded.' | slice:0:180 }}</p>
               </div>
               <div class="visit-footer">
-                <span class="badge primary">Code: {{ recentVisit.diagnosisCode || 'V70.0' }}</span>
-                <button class="ph-btn sm" (click)="downloadSummary(recentVisit.id)"><i class="ph ph-file-pdf"></i> Download PDF</button>
+                <span class="badge primary" *ngIf="recentVisit.diagnosisCode">Code: {{ recentVisit.diagnosisCode }}</span>
               </div>
             </div>
             <ng-template #noVisit>
@@ -151,15 +151,15 @@ import { catchError, of } from 'rxjs';
           <div class="card quick-card">
             <h3>Diagnostic Shortcuts</h3>
             <div class="quick-grid">
-              <a routerLink="/patient/records" class="quick-link">
+              <a routerLink="/patient/records" [queryParams]="{ tab: 'history' }" class="quick-link">
                 <div class="ql-icon"><i class="ph ph-folders"></i></div>
                 <span>Chart</span>
               </a>
-              <a routerLink="/patient/lab" class="quick-link">
+              <a routerLink="/patient/records" [queryParams]="{ tab: 'lab' }" class="quick-link">
                 <div class="ql-icon"><i class="ph ph-test-tube"></i></div>
                 <span>Labs</span>
               </a>
-              <a routerLink="/patient/pharmacy" class="quick-link">
+              <a routerLink="/patient/records" [queryParams]="{ tab: 'pharmacy' }" class="quick-link">
                 <div class="ql-icon"><i class="ph ph-pill"></i></div>
                 <span>Meds</span>
               </a>
@@ -194,7 +194,9 @@ import { catchError, of } from 'rxjs';
     .portal-grid { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
     
     .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem; }
-    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; display: flex; gap: 1rem; box-shadow: var(--shadow-soft); }
+    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; display: flex; gap: 1rem; box-shadow: var(--shadow-soft); transition: 0.2s; }
+    .metric-card.clickable { cursor: pointer; }
+    .metric-card.clickable:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: var(--shadow-strong); }
     .metric-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0; }
     .metric-icon.blue { background: rgba(26, 60, 110, 0.08); color: var(--primary); }
     .metric-icon.teal { background: rgba(13, 126, 106, 0.08); color: var(--accent); }
@@ -269,7 +271,9 @@ export class PatientPortalComponent implements OnInit {
   recentLabs: LabReport[] = [];
   recentVisit: VisitNote | null = null;
   recentNotifications: NotificationItem[] = [];
+  activeMedications: any[] = [];
   showProfilePrompt = false;
+  currentPatientId: number | null = null;
 
   constructor(
     private appointmentApi: AppointmentApiService,
@@ -278,37 +282,45 @@ export class PatientPortalComponent implements OnInit {
     private pharmacyApi: PharmacyApiService,
     private labApi: LabApiService,
     private medicalApi: MedicalRecordsApiService,
-    private patientApi: PatientProfileService
+    private patientApi: PatientProfileService,
+    private toast: ToastService
   ) {}
 
   ngOnInit(): void {
     const userId = this.authService.getUserId();
     if (userId) {
-      this.checkProfile(userId);
-      this.loadUpcoming(userId);
+      this.loadPatientAndData(userId);
       this.loadRecentNotifications(userId);
-      this.loadPrescriptions(userId);
-      this.loadLabs(userId);
-      this.loadVisitHistory(userId);
     }
   }
 
-  checkProfile(userId: number): void {
-    // Try API first, fallback to localStorage
-    this.patientApi.getByUserId(userId).pipe(
-      catchError((err) => {
-        // Fallback to localStorage when API fails
-        const patients = JSON.parse(localStorage.getItem('patients') || '[]');
-        const patientProfile = patients.find((p: any) => p.userId === userId);
-        
-        if (!patientProfile || !patientProfile.firstName) {
-          this.showProfilePrompt = true;
+  loadPatientAndData(userId: number): void {
+    console.log('Loading patient profile for user:', userId);
+    this.patientApi.getByUserId(userId).subscribe({
+      next: (profile: any) => {
+        if (profile) {
+          console.log('Patient profile found:', profile);
+          this.currentPatientId = profile.id;
+          this.showProfilePrompt = !profile.firstName;
+          
+          // Now load data using patient ID
+          this.loadUpcoming(profile.id);
+          this.loadPrescriptions(profile.id);
+          this.loadLabs(profile.id);
+          this.loadVisitHistory(profile.id);
         } else {
-          this.showProfilePrompt = false;
+          this.showProfilePrompt = true;
         }
-        
-        return of(null);
-      })
+      },
+      error: () => {
+        this.showProfilePrompt = true;
+      }
+    });
+  }
+
+  checkProfile(userId: number): void {
+    this.patientApi.getByUserId(userId).pipe(
+      catchError(() => of(null))
     ).subscribe({
       next: (profile: any) => {
         if (profile) {
@@ -320,49 +332,36 @@ export class PatientPortalComponent implements OnInit {
 
   loadUpcoming(patientId: number): void {
     this.appointmentApi.listUpcomingByPatientId(patientId).pipe(
-      catchError(() => {
-        // Fallback to localStorage
-        const appointments = JSON.parse(localStorage.getItem('appointments') || '[]');
-        const patientAppointments = appointments.filter((a: any) => a.patientId === patientId);
-        this.appointments = patientAppointments;
-        return of([]);
-      })
+      catchError(() => of([]))
     ).subscribe(items => {
       if (items && items.length > 0) {
-        this.appointments = items;
+        // Fail-safe: filter out completed/cancelled visits on frontend
+        this.appointments = items.filter(a => a.status === 'BOOKED' || a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS');
+      } else {
+        this.appointments = [];
       }
     });
   }
 
   loadPrescriptions(patientId: number): void {
     this.pharmacyApi.getPatientPrescriptions(patientId).pipe(
-      catchError(() => {
-        // Fallback to localStorage
-        const prescriptions = JSON.parse(localStorage.getItem('prescriptions') || '[]');
-        const patientPrescriptions = prescriptions.filter((p: any) => p.patientId === patientId);
-        this.prescriptions = patientPrescriptions.filter((p: any) => p.status === 'ACTIVE' || p.status === 'ISSUED');
-        return of([]);
-      })
-    ).subscribe(items => {
-      if (items && items.length > 0) {
-        this.prescriptions = items.filter(p => p.status === 'ACTIVE' || p.status === 'ISSUED');
-      }
+      catchError(() => of([]))
+    ).subscribe((items: any[]) => {
+      this.prescriptions = items.filter((p: any) => p.status === 'ACTIVE' || p.status === 'ISSUED' || p.status === 'IN_PROGRESS');
+      this.activeMedications = [];
+      this.prescriptions.forEach(p => {
+        if (p.items && Array.isArray(p.items)) {
+          this.activeMedications.push(...p.items);
+        }
+      });
     });
   }
 
   loadLabs(patientId: number): void {
     this.labApi.getPatientResults(patientId).pipe(
-      catchError(() => {
-        // Fallback to localStorage
-        const labReports = JSON.parse(localStorage.getItem('labReports') || '[]');
-        const patientLabs = labReports.filter((r: any) => r.patientId === patientId);
-        this.recentLabs = patientLabs.filter((i: any) => i.status !== 'VERIFIED');
-        return of([]);
-      })
-    ).subscribe(items => {
-      if (items && items.length > 0) {
-        this.recentLabs = items.filter(i => i.status !== 'VERIFIED');
-      }
+      catchError(() => of([]))
+    ).subscribe((items: any[]) => {
+      this.recentLabs = items.filter((i: any) => i.status !== 'VERIFIED');
     });
   }
 
@@ -391,10 +390,17 @@ export class PatientPortalComponent implements OnInit {
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
+        link.style.display = 'none';
         link.href = url;
         link.download = `visit_summary_${visitId}.pdf`;
+        document.body.appendChild(link);
         link.click();
         window.URL.revokeObjectURL(url);
+        document.body.removeChild(link);
+      },
+      error: (err) => {
+        console.error('PDF Download failed', err);
+        this.toast.error('Download Failed', 'The visit summary could not be generated. Please try again later.');
       }
     });
   }

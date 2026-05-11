@@ -12,7 +12,7 @@ export interface VitalRecord {
   heartRate?: number;
   respiratoryRate?: number;
   spo2?: number;
-  recordedAt?: string;
+  readingDate?: string;
 }
 
 export interface AllergyRecord {

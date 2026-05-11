@@ -46,6 +46,7 @@ public class NotificationService {
 
     public NotificationPreference getPreference(Long userId) {
         return notificationPreferenceRepository.findByUserId(userId)
+            .stream().findFirst() // Handle multiple results safely
             .orElseGet(() -> {
                 NotificationPreference preference = new NotificationPreference();
                 preference.setUserId(userId);
@@ -64,13 +65,27 @@ public class NotificationService {
     }
 
     public NotificationItem publish(NotificationItem item, String idempotencyKey) {
-        item.setCreatedAt(LocalDateTime.now());
-        NotificationItem saved = notificationRepository.save(item);
-        
-        // Internal Dispatch
-        dispatchNotification(saved);
-        
-        return saved;
+        try {
+            System.out.println(">>> NOTIFICATION_PUBLISH: userId=" + item.getUserId() + ", title=" + item.getTitle());
+            item.setCreatedAt(LocalDateTime.now());
+            NotificationItem saved = notificationRepository.save(item);
+            System.out.println(">>> NOTIFICATION_SAVED: id=" + saved.getId());
+            
+            // Internal Dispatch
+            try {
+                dispatchNotification(saved);
+                System.out.println(">>> NOTIFICATION_DISPATCHED");
+            } catch (Exception e) {
+                System.err.println(">>> NOTIFICATION_DISPATCH_FAIL: " + e.getMessage());
+                // Non-blocking error
+            }
+            
+            return saved;
+        } catch (Exception e) {
+            System.err.println(">>> NOTIFICATION_PUBLISH_ERROR: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     private void dispatchNotification(NotificationItem item) {

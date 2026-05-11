@@ -13,7 +13,7 @@ import { AuthService } from '../../core/auth.service';
 import { NotificationItem, NotificationsApiService } from '../notifications/notifications-api.service';
 import { MedicalRecordsApiService, VitalRecord } from '../medical-records/medical-records-api.service';
 import { DoctorProfileService } from './doctor-profile.service';
-import { Subscription, catchError } from 'rxjs';
+import { Subscription, catchError, combineLatest } from 'rxjs';
 import { of } from 'rxjs';
 
 @Component({
@@ -132,7 +132,7 @@ import { of } from 'rxjs';
             <div class="shortcut-grid">
               <a routerLink="/doctor/pharmacy" class="sc-item"><i class="ph ph-pill"></i> Pharmacy</a>
               <a routerLink="/doctor/lab" class="sc-item"><i class="ph ph-microscope"></i> Labs</a>
-              <a routerLink="/doctor/appointments" class="sc-item"><i class="ph ph-users-three"></i> All Patients</a>
+               <span class="sc-item disabled"><i class="ph ph-users-three"></i> Patients Hub</span>
             </div>
           </div>
 
@@ -271,6 +271,7 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
   latestVitals: VitalRecord | null = null;
   loading = true;
   errorMessage = '';
+  currentDoctorId: number | null = null;
   
   private subs = new Subscription();
 
@@ -308,13 +309,35 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
     const userId = this.auth.getUserId();
 
     if (userId) {
-      this.checkProfile(Number(userId));
+      this.doctorApi.getAll().subscribe({
+        next: (doctors) => {
+          const profile = doctors.find(d => d.userId === Number(userId));
+          if (profile && profile.id) {
+            this.currentDoctorId = profile.id;
+            if (this.allPatients.length > 0) this.loadAppointments();
+          } else {
+            this.showProfilePrompt = true;
+            this.loading = false;
+          }
+        },
+        error: () => {
+          this.showProfilePrompt = true;
+          this.loading = false;
+        }
+      });
       this.loadRecentNotifications(Number(userId));
     }
 
-    this.loadAllPatients();
-    // Load appointments after patients are loaded to show proper names
-    setTimeout(() => this.loadAppointments(), 100);
+    this.patientApi.getAll().subscribe({
+      next: (apiPatients) => {
+        this.allPatients = apiPatients || [];
+        if (this.currentDoctorId) this.loadAppointments();
+      },
+      error: () => {
+        this.allPatients = [];
+        if (this.currentDoctorId) this.loadAppointments();
+      }
+    });
 
     this.subs.add(
       this.activePatient$.subscribe(patient => {
@@ -332,16 +355,12 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
   }
 
   loadAppointments(): void {
+    if (!this.currentDoctorId) return;
+    
     this.loading = true;
     this.errorMessage = '';
     const today = new Date().toISOString().slice(0, 10);
-    const doctorId = this.auth.getUserId();
-
-    if (!doctorId) {
-      this.loading = false;
-      this.errorMessage = 'Clinical identity missing.';
-      return;
-    }
+    const doctorId = this.currentDoctorId;
 
     this.appointmentApi.listByDoctorId(doctorId).subscribe({
       next: items => {
@@ -351,12 +370,13 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
         const events = items.map(appt => {
           const patient = this.allPatients.find(p => p.id === appt.patientId);
           const patientName = patient ? `${patient.firstName} ${patient.lastName}` : `Patient #${appt.patientId}`;
+          const timeStr = this.normalizeTime(appt.appointmentTime);
           
           return {
             id: String(appt.id),
             title: `Consultation: ${patientName}`,
-            start: `${appt.appointmentDate}T${appt.appointmentTime}`,
-            end: `${appt.appointmentDate}T${this.addMinutes(appt.appointmentTime, 30)}`,
+            start: `${appt.appointmentDate}T${timeStr}`,
+            end: `${appt.appointmentDate}T${this.addMinutes(timeStr, 30)}`,
             backgroundColor: appt.status === 'COMPLETED' ? '#0D7E6A' : '#1A3C6E',
             borderColor: 'transparent',
             extendedProps: { 
@@ -393,7 +413,7 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
       next: vitals => {
         if (vitals.length > 0) {
           this.latestVitals = vitals.sort((a, b) => 
-            new Date(b.recordedAt!).getTime() - new Date(a.recordedAt!).getTime()
+            new Date(b.readingDate!).getTime() - new Date(a.readingDate!).getTime()
           )[0];
         }
       }
@@ -409,12 +429,23 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
   }
 
   loadAllPatients(): void {
-    // Always load from localStorage first for immediate visibility
+    this.patientApi.getAll().subscribe({
+      next: (apiPatients: PatientProfile[]) => {
+        if (apiPatients && apiPatients.length > 0) {
+          this.allPatients = apiPatients;
+        } else {
+          this.allPatients = this.getPatientsFromLocal();
+        }
+      },
+      error: () => this.allPatients = this.getPatientsFromLocal()
+    });
+  }
+
+  private getPatientsFromLocal(): any[] {
     const patients = JSON.parse(localStorage.getItem('patients') || '[]');
     const users = JSON.parse(localStorage.getItem('users') || '[]');
     
-    // Combine patient profiles with user accounts
-    const allPatients = patients.map((patient: any) => {
+    return patients.map((patient: any) => {
       const user = users.find((u: any) => u.id === patient.userId);
       return {
         ...patient,
@@ -424,20 +455,21 @@ export class DoctorDashboardComponent implements OnInit, OnDestroy {
         registrationDate: user?.createdAt || patient.createdAt
       };
     });
-    
-    this.allPatients = allPatients;
-    
-    // Try API as backup but don't replace localStorage data
-    this.patientApi.getAll().pipe(
-      catchError(() => of([]))
-    ).subscribe({
-      next: (apiPatients: PatientProfile[]) => {
-        // Only use API data if localStorage is empty
-        if (this.allPatients.length === 0 && apiPatients.length > 0) {
-          this.allPatients = apiPatients;
-        }
-      }
-    });
+  }
+
+  private normalizeTime(time: any): string {
+    if (!time) return '09:00:00';
+    if (Array.isArray(time)) {
+      const h = String(time[0]).padStart(2, '0');
+      const m = String(time[1]).padStart(2, '0');
+      const s = String(time[2] || 0).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+    if (typeof time === 'string') {
+      // Handle "09:00:00.000000" -> "09:00:00"
+      return time.split('.')[0];
+    }
+    return String(time);
   }
 
   onSearch(): void {

@@ -162,6 +162,20 @@ public class LabService {
         return res;
     }
 
+    public Map<String, Object> getReportPdfByOrderId(@org.springframework.lang.NonNull Long orderId) {
+        List<LabReport> reports = labReportRepository.findByLabOrderId(orderId);
+        if (reports.isEmpty()) {
+            throw new ResourceNotFoundException("No report found for order id: " + orderId);
+        }
+        LabReport report = reports.get(0);
+        
+        Map<String, Object> res = new HashMap<>();
+        res.put("reportId", report.getId());
+        res.put("pdfUrl", report.getArtifactUrl());
+        res.put("checksum", report.getArtifactChecksum());
+        return res;
+    }
+
     // Remaining methods...
     public List<LabOrder> getOrdersByPatient(Long patientId) { return labOrderRepository.findByPatientId(patientId); }
     public List<LabOrder> getOrdersByDoctor(Long doctorId) { return labOrderRepository.findByDoctorId(doctorId); }

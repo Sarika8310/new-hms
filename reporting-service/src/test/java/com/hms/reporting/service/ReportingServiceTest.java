@@ -48,11 +48,15 @@ class ReportingServiceTest {
         prescription.setId(1L);
         prescription.setPatientId(10L);
         prescription.setDoctorId(5L);
-        prescription.setMedicationName("TestMed");
-        prescription.setDose("1 tab");
-        prescription.setFrequency("OD");
-        prescription.setDuration("5 days");
-        prescription.setInstructions("With food");
+        
+        PrescriptionItemDto item = new PrescriptionItemDto();
+        item.setMedicationName("TestMed");
+        item.setDose("1 tab");
+        item.setFrequency("OD");
+        item.setDuration("5 days");
+        item.setInstructions("With food");
+        
+        prescription.setItems(List.of(item));
         prescription.setIssuedDate(LocalDate.of(2026, 5, 1));
 
         visitNote = new VisitNoteDto();

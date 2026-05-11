@@ -38,6 +38,11 @@ public class PharmacyController {
         return pharmacyService.getPrescriptionsByPatient(patientId);
     }
 
+    @GetMapping("/prescriptions")
+    public List<Prescription> getAllPrescriptions() {
+        return pharmacyService.getAllPrescriptions();
+    }
+
     @PostMapping("/pharmacy/check-interactions")
     public Map<String, Object> checkInteractions(@RequestBody Map<String, Object> payload) {
         @SuppressWarnings("unchecked")

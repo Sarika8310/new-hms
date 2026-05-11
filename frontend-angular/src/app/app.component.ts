@@ -8,9 +8,9 @@ import { ToastService, Toast } from './core/toast.service';
 import { NotificationItem, NotificationsApiService } from './features/notifications/notifications-api.service';
 import { NotificationsSocketService } from './features/notifications/notifications-socket.service';
 import { PatientProfileService } from './features/patient/patient-profile.service';
-
 import { CommandPaletteComponent } from './shared/components/command-palette/command-palette.component';
 import { IdleService } from './core/idle.service';
+import { PatientContextService } from './core/patient-context.service';
 
 type NavItem = { label: string; path: string; icon: string; badge?: number };
 type NavGroup = { title: string; items: NavItem[] };
@@ -103,6 +103,16 @@ type QuickAction = { label: string; path: string; icon: string };
                 <i class="ph ph-list"></i>
               </button>
               <div class="breadcrumb">{{ breadcrumbText }}</div>
+              
+              <!-- Patient Context Global Display (Doctors Only) -->
+              <div class="patient-context-badge" *ngIf="(patientContext.activePatient$ | async) && authService.getRole() === 'DOCTOR'" [routerLink]="['/doctor/dashboard']">
+                <i class="ph ph-user-focus"></i>
+                <div class="pc-content" *ngIf="patientContext.activePatient$ | async as patient">
+                  <span class="pc-label">Focus Patient</span>
+                  <span class="pc-name">{{ patient.name }}</span>
+                </div>
+                <button class="pc-clear" (click)="$event.stopPropagation(); patientContext.clear()"><i class="ph ph-x-circle"></i></button>
+              </div>
             </div>
 
             <div class="quick-actions">
@@ -193,6 +203,15 @@ type QuickAction = { label: string; path: string; icon: string };
     .quick-btn { border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--text-soft); text-decoration: none; padding: 0.4rem 1rem; font-size: 0.7rem; display: flex; align-items: center; gap: 0.4rem; text-transform: uppercase; font-weight: 800; transition: all 0.2s; box-shadow: var(--shadow-soft); }
     .quick-btn:hover { color: var(--primary); border-color: var(--primary); transform: translateY(-1px); }
 
+    .patient-context-badge { display: flex; align-items: center; gap: 0.75rem; background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2); padding: 0.4rem 1rem; border-radius: 99px; cursor: pointer; transition: 0.2s; margin-left: 1rem; }
+    .patient-context-badge:hover { background: rgba(99, 102, 241, 0.15); border-color: var(--primary); }
+    .patient-context-badge i { font-size: 1.25rem; color: var(--primary); }
+    .pc-content { display: flex; flex-direction: column; line-height: 1.2; }
+    .pc-label { font-size: 0.65rem; text-transform: uppercase; font-weight: 800; color: var(--text-muted); }
+    .pc-name { font-size: 0.85rem; font-weight: 800; color: var(--primary); }
+    .pc-clear { background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 0.25rem; font-size: 1rem; display: flex; align-items: center; }
+    .pc-clear:hover { color: var(--error); }
+
     .menu-toggle { border: 1px solid var(--border); background: rgba(11, 18, 32, 0.68); color: var(--text); border-radius: 8px; width: 36px; height: 36px; display: none; }
 
     .profile-wrap { position: relative; }
@@ -259,11 +278,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   constructor(
     private router: Router,
-    private authService: AuthService,
+    public authService: AuthService,
     private toastService: ToastService,
     private notificationSocket: NotificationsSocketService,
     private notificationsApi: NotificationsApiService,
-    private idleService: IdleService
+    private idleService: IdleService,
+    public patientContext: PatientContextService
   ) { }
 
   ngOnInit(): void {
@@ -352,8 +372,7 @@ export class AppComponent implements OnInit, OnDestroy {
         },
         {
           title: 'Operations', items: [
-            { label: 'Billing', path: '/admin/billing', icon: 'credit-card' },
-            { label: 'Appointments', path: '/appointments', icon: 'calendar' }
+            { label: 'Billing', path: '/admin/billing', icon: 'credit-card' }
           ]
         },
         {
@@ -369,7 +388,6 @@ export class AppComponent implements OnInit, OnDestroy {
         {
           title: 'Clinical Workspace', items: [
             { label: 'Dashboard', path: '/doctor/dashboard', icon: 'stethoscope' },
-            { label: 'Appointments', path: '/doctor/appointments', icon: 'calendar' },
             { label: 'Medical Records', path: '/doctor/records', icon: 'clipboard-text' }
           ]
         },
@@ -400,10 +418,7 @@ export class AppComponent implements OnInit, OnDestroy {
         },
         {
           title: 'Medical', items: [
-            { label: 'Appointments', path: '/patient/appointments', icon: 'calendar' },
-            { label: 'Records', path: '/patient/records', icon: 'clipboard-text' },
-            { label: 'Labs', path: '/patient/lab', icon: 'test-tube' },
-            { label: 'Meds', path: '/patient/pharmacy', icon: 'pill' }
+            { label: 'Records', path: '/patient/records', icon: 'clipboard-text' }
           ]
         },
         {
@@ -413,10 +428,7 @@ export class AppComponent implements OnInit, OnDestroy {
           ]
         }
       ];
-      this.quickActions = [
-        { label: 'Book', path: '/patient/appointments', icon: 'calendar' },
-        { label: 'Meds', path: '/patient/pharmacy', icon: 'pill' }
-      ];
+      this.quickActions = [];
     }
   }
 
@@ -463,6 +475,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   logout(): void {
+    sessionStorage.removeItem('hms_active_patient');
     this.authService.logout();
     this.notificationSocket.disconnect();
     this.idleService.stopTracking();
